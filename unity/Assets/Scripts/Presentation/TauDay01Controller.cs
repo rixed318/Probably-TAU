@@ -11,10 +11,18 @@ namespace TAU.Presentation
 {
     /// <summary>
     /// Interactive Day 01 presentation controller ("Три подписи, одна аудитория"),
-    /// wired directly to TAU.President.Core durable snapshots and Day01 flow.
+    /// with Main Menu, 3 Difficulty Modes, Audio Settings, 10-Staff Roster,
+    /// TAU Campus Map (Buildings A/B/C/E, floors 1-3, 6 rooms each), and TAU.Core integration.
     /// </summary>
     public sealed class TauDay01Controller : MonoBehaviour
     {
+        public enum DifficultyLevel
+        {
+            Calm = 0,
+            Normal = 1,
+            Crisis = 2
+        }
+
         [Serializable]
         public sealed class CharacterPortraitSet
         {
@@ -24,12 +32,49 @@ namespace TAU.Presentation
             public Sprite blink;
         }
 
-        [Header("Scene References")]
+        [Header("Audio")]
+        [SerializeField] private TauAudioManager audioManager;
+
+        [Header("Main Menu")]
+        [SerializeField] private GameObject mainMenuPanel;
+        [SerializeField] private Button startGameButton;
+        [SerializeField] private Button menuAudioButton;
+        [SerializeField] private Button menuMapButton;
+        [SerializeField] private Button quitGameButton;
+        [SerializeField] private Button diffCalmButton;
+        [SerializeField] private Button diffNormalButton;
+        [SerializeField] private Button diffCrisisButton;
+        [SerializeField] private Text difficultyDescriptionText;
+
+        [Header("Audio Settings Panel")]
+        [SerializeField] private GameObject audioSettingsPanel;
+        [SerializeField] private Slider masterVolumeSlider;
+        [SerializeField] private Slider musicVolumeSlider;
+        [SerializeField] private Slider voiceVolumeSlider;
+        [SerializeField] private Text masterVolumeValueText;
+        [SerializeField] private Text musicVolumeValueText;
+        [SerializeField] private Text voiceVolumeValueText;
+        [SerializeField] private Button closeAudioSettingsButton;
+
+        [Header("Campus Map Panel (A, B, C, E)")]
+        [SerializeField] private GameObject campusMapPanel;
+        [SerializeField] private Button closeCampusMapButton;
+        [SerializeField] private Button[] buildingButtons; // A, B, C, E
+        [SerializeField] private Button[] floorButtons;    // 1, 2, 3
+        [SerializeField] private Button[] roomButtons;     // 6 rooms per floor
+        [SerializeField] private Text[] roomButtonTexts;
+        [SerializeField] private Text campusInfoText;
+
+        [Header("Office Gameplay Root & HUD")]
+        [SerializeField] private GameObject gameplayRoot;
         [SerializeField] private TalkingAvatar2D avatar;
         [SerializeField] private Text hudDayText;
         [SerializeField] private Text hudBudgetText;
         [SerializeField] private Text hudMetricsText;
         [SerializeField] private Text hudInspectionsText;
+        [SerializeField] private Button hudMapButton;
+        [SerializeField] private Button hudAudioButton;
+        [SerializeField] private Button hudMenuButton;
 
         [Header("Dialogue")]
         [SerializeField] private Text speakerNameText;
@@ -64,6 +109,7 @@ namespace TAU.Presentation
         [SerializeField] private GameObject reportPanel;
         [SerializeField] private Text reportBodyText;
         [SerializeField] private Button restartButton;
+        [SerializeField] private Button reportToMenuButton;
 
         [Header("Staff Roster")]
         [SerializeField] private Button staffRosterButton;
@@ -96,18 +142,56 @@ namespace TAU.Presentation
             public ChoiceSpec[] choices;
         }
 
+        private sealed class StaffMemberSpec
+        {
+            public string portraitId;
+            public string fullName;
+            public string role;
+            public string quote;
+        }
+
+        private static readonly StaffMemberSpec[] StaffRoster =
+        {
+            new StaffMemberSpec { portraitId = "vera", fullName = "Вера Лисина", role = "Секретарь приёмной", quote = "Слежу за расписанием, очередью посетителей и сводками диспетчера." },
+            new StaffMemberSpec { portraitId = "irina", fullName = "Ирина Корнеева", role = "Координатор цифровых дисциплин", quote = "Отвечаю за компьютерные классы и цифровую базу занятий." },
+            new StaffMemberSpec { portraitId = "dasha", fullName = "Даша Полынская", role = "Организатор студенческих проектов", quote = "Собираю студенческие команды и готовлю показы к Дню открытых дверей." },
+            new StaffMemberSpec { portraitId = "mark", fullName = "Марк Свиридов", role = "Партнёр «Пульс Инжиниринг»", quote = "Предлагаю практические кейсы и стажировки для старших курсов." },
+            new StaffMemberSpec { portraitId = "oleg", fullName = "Олег Воронов", role = "Зав. кафедрой прикладной информатики", quote = "Нагрузка на преподавателей высокая, но мы готовы запускать новые модули." },
+            new StaffMemberSpec { portraitId = "elena", fullName = "Елена Соколова", role = "Декан факультета управления", quote = "Главное — удержать баланс между качеством программ и сроками сессии." },
+            new StaffMemberSpec { portraitId = "sergey", fullName = "Сергей Мельников", role = "Проректор по учебной работе", quote = "Любое расширение классов нужно сверять с учебным планом и аккредитацией." },
+            new StaffMemberSpec { portraitId = "natalia", fullName = "Наталья Крылова", role = "Главный бухгалтер", quote = "ФОТ пятницы и обязательные платежи должны закрываться без кассовых разрывов." },
+            new StaffMemberSpec { portraitId = "viktor", fullName = "Виктор Громов", role = "Комендант корпусов A/B/C/E", quote = "На каждом этаже по 6 кабинетов, а аудитория B-204 (Л-204) сегодня нарасхват!" },
+            new StaffMemberSpec { portraitId = "anna", fullName = "Анна Белова", role = "Куратор проектного центра", quote = "При подтверждённом договоре помогу вывести студенческие группы на защиту." }
+        };
+
+        private static readonly string[] BuildingLetters = { "A", "B", "C", "E" };
+        private static readonly string[] BuildingNames =
+        {
+            "Корпус A — Главный административный корпус (приёмная президента, деканат, бухгалтерия)",
+            "Корпус B — Учебный корпус «Лира» (лекционные и компьютерные аудитории, здесь же спорная B-204 / Л-204)",
+            "Корпус C — Проектно-аналитический корпус (коворкинги, студенческие команды и защита проектов)",
+            "Корпус E — Лабораторный корпус (инженерные мастерские, серверная и партнёрские практикумы)"
+        };
+
         private DurableGameStateSnapshot liveState;
         private readonly Dictionary<string, Day01DocumentChoice> stagedChoices = new Dictionary<string, Day01DocumentChoice>(StringComparer.Ordinal);
         private readonly HashSet<string> inspectedDocs = new HashSet<string>(StringComparer.Ordinal);
         private readonly Dictionary<string, string> chosenLabels = new Dictionary<string, string>(StringComparer.Ordinal);
 
+        private DifficultyLevel selectedDifficulty = DifficultyLevel.Normal;
+        private int maxInspectionsForDifficulty = 2;
         private int inspectionsRemaining = 2;
         private int activeDocIndex = -1;
         private bool showingIntro = true;
         private int dialogueLineIndex;
+        private string currentSpeakerId = "vera";
         private string[] currentLines = Array.Empty<string>();
         private Coroutine typingRoutine;
         private bool isTyping;
+
+        private int mapBuildingIndex;
+        private int mapFloorIndex = 1; // 0->1эт, 1->2эт, 2->3эт
+        private int mapSelectedRoomIndex;
 
         private DocSpec[] docs;
 
@@ -115,7 +199,9 @@ namespace TAU.Presentation
         {
             BuildDay01Content();
             WireButtons();
-            ResetDay01();
+            SetupAudioSliders();
+            SelectDifficulty(DifficultyLevel.Normal);
+            ShowMainMenu();
         }
 
         private void BuildDay01Content()
@@ -129,8 +215,8 @@ namespace TAU.Presentation
                     visitorName = "Ирина Корнеева",
                     visitorRole = "Координатор цифровых дисциплин",
                     title = "DOC-01 · Закупочная заявка (IT-класс)",
-                    summary = "Запрос: 35 ПК-мест на сумму 220 000 ₽.\nСлот: День 04, 14:00–17:00, корпус «Лира», ауд. Л-204.\nПримечание: монтаж занимает 4 часа.",
-                    inspectionFact = "Проверка плана БТИ: в Л-204 помещается максимум 20 рабочих мест. Доступна поэтапная закупка на 20 мест за 160 000 ₽!",
+                    summary = "Запрос: 35 ПК-мест на сумму 220 000 ₽.\nСлот: День 04, 14:00–17:00, корпус B («Лира»), ауд. B-204 (Л-204).\nПримечание: монтаж занимает 4 часа.",
+                    inspectionFact = "Проверка плана БТИ: в B-204 (Л-204) помещается максимум 20 рабочих мест. Доступна поэтапная закупка на 20 мест за 160 000 ₽!",
                     dialogueLines = new[]
                     {
                         "Здравствуйте! У нас половина занятия уходит на вопрос, какой компьютер сегодня запустится.",
@@ -166,24 +252,24 @@ namespace TAU.Presentation
                     visitorName = "Даша Полынская",
                     visitorRole = "Организатор студенческих проектов",
                     title = "DOC-02 · Студенческий фестиваль работ",
-                    summary = "Запрос: Фестиваль проектов перед Днём открытых дверей, 65 000 ₽.\nСлот: День 04, 14:00–17:00, ауд. Л-204 (статус: запрос).",
-                    inspectionFact = "Проверка диспетчерской: устная договорённость не является бронью. Л-204 не закреплена, но есть мобильный формат в холле за 35 000 ₽.",
+                    summary = "Запрос: Фестиваль проектов перед Днём открытых дверей, 65 000 ₽.\nСлот: День 04, 14:00–17:00, ауд. B-204 / Л-204 (статус: запрос).",
+                    inspectionFact = "Проверка диспетчерской: устная договорённость не является бронью. B-204 не закреплена, но есть мобильный формат в корпусе C за 35 000 ₽.",
                     dialogueLines = new[]
                     {
                         "Привет! Хотим показать абитуриентам, что у нас не только зачёты и дедлайны.",
-                        "Почему Л-204? Там стабильный интернет. И нам сказали, что вроде свободно… наверное."
+                        "Почему B-204? Там стабильный интернет. И нам сказали, что вроде свободно… наверное."
                     },
                     choices = new[]
                     {
                         new ChoiceSpec
                         {
-                            label = "STUDENT-1: Полный фестиваль в Л-204 (65 000 ₽)",
+                            label = "STUDENT-1: Полный фестиваль в B-204 (65 000 ₽)",
                             commandId = "doc-02:student-1",
                             effects = new DocumentDecisionEffects("STUDENT-1", -6500000L, 0, 3, 0, 0, 1)
                         },
                         new ChoiceSpec
                         {
-                            label = "STUDENT-2: Мобильный показ в холле (35 000 ₽)",
+                            label = "STUDENT-2: Мобильный показ в корпусе C (35 000 ₽)",
                             commandId = "doc-02:student-2",
                             effects = new DocumentDecisionEffects("STUDENT-2", -3500000L, 0, 1, 0, 0, 0)
                         },
@@ -202,8 +288,8 @@ namespace TAU.Presentation
                     visitorName = "Марк Свиридов",
                     visitorRole = "Представитель «Пульс Инжиниринг»",
                     title = "DOC-03 · Партнёрский практикум (8 стажировок)",
-                    summary = "Оферта: практикум с реальными кейсами. Выплата 120 000 ₽ ПОСЛЕ проведения (на Дне 05, 0 ₽ сегодня).\nСлот: День 04, 14:00–17:00, Л-204.",
-                    inspectionFact = "Проверка приложения Б: на День 02 потребуется куратор за 40 000 ₽. Доступен дистанционный формат: куратор 25 000 ₽, доход 90 000 ₽, без Л-204!",
+                    summary = "Оферта: практикум с реальными кейсами. Выплата 120 000 ₽ ПОСЛЕ проведения (на Дне 05, 0 ₽ сегодня).\nСлот: День 04, 14:00–17:00, B-204.",
+                    inspectionFact = "Проверка приложения Б: на День 02 потребуется куратор за 40 000 ₽. Доступен дистанционный формат: куратор 25 000 ₽, доход 90 000 ₽, без B-204!",
                     dialogueLines = new[]
                     {
                         "Добрый день. Мы готовы дать реальные инженерные кейсы, а не просто логотип на баннере.",
@@ -213,7 +299,7 @@ namespace TAU.Presentation
                     {
                         new ChoiceSpec
                         {
-                            label = "PARTNER-1: Очный практикум в Л-204 (0 ₽ сегодня)",
+                            label = "PARTNER-1: Очный практикум в B-204 (0 ₽ сегодня)",
                             commandId = "doc-03:partner-1",
                             effects = new DocumentDecisionEffects("PARTNER-1", 0L, 0, 0, 0, 2, 0)
                         },
@@ -237,45 +323,204 @@ namespace TAU.Presentation
 
         private void WireButtons()
         {
-            if (doc01Button != null) doc01Button.onClick.AddListener(() => SelectDocument(0));
-            if (doc02Button != null) doc02Button.onClick.AddListener(() => SelectDocument(1));
-            if (doc03Button != null) doc03Button.onClick.AddListener(() => SelectDocument(2));
-            if (dialogueNextButton != null) dialogueNextButton.onClick.AddListener(OnDialogueNext);
-            if (inspectButton != null) inspectButton.onClick.AddListener(OnInspectActiveDocument);
-            if (choice1Button != null) choice1Button.onClick.AddListener(() => ChooseOption(0));
-            if (choice2Button != null) choice2Button.onClick.AddListener(() => ChooseOption(1));
-            if (choice3Button != null) choice3Button.onClick.AddListener(() => ChooseOption(2));
-            if (endDayButton != null) endDayButton.onClick.AddListener(OnEndDay);
-            if (restartButton != null) restartButton.onClick.AddListener(ResetDay01);
-            if (staffRosterButton != null) staffRosterButton.onClick.AddListener(ToggleStaffRoster);
+            // Main Menu
+            if (startGameButton != null) startGameButton.onClick.AddListener(() => { Click(); StartOfficeGameplay(); });
+            if (menuAudioButton != null) menuAudioButton.onClick.AddListener(() => { Click(); OpenAudioSettings(); });
+            if (menuMapButton != null) menuMapButton.onClick.AddListener(() => { Click(); OpenCampusMap(); });
+            if (quitGameButton != null) quitGameButton.onClick.AddListener(() => { Click(); Application.Quit(); });
+            if (diffCalmButton != null) diffCalmButton.onClick.AddListener(() => { Click(); SelectDifficulty(DifficultyLevel.Calm); });
+            if (diffNormalButton != null) diffNormalButton.onClick.AddListener(() => { Click(); SelectDifficulty(DifficultyLevel.Normal); });
+            if (diffCrisisButton != null) diffCrisisButton.onClick.AddListener(() => { Click(); SelectDifficulty(DifficultyLevel.Crisis); });
+
+            // Audio & Map Overlays
+            if (closeAudioSettingsButton != null) closeAudioSettingsButton.onClick.AddListener(() => { Click(); if (audioSettingsPanel != null) audioSettingsPanel.SetActive(false); });
+            if (closeCampusMapButton != null) closeCampusMapButton.onClick.AddListener(() => { Click(); if (campusMapPanel != null) campusMapPanel.SetActive(false); });
+            if (hudMapButton != null) hudMapButton.onClick.AddListener(() => { Click(); OpenCampusMap(); });
+            if (hudAudioButton != null) hudAudioButton.onClick.AddListener(() => { Click(); OpenAudioSettings(); });
+            if (hudMenuButton != null) hudMenuButton.onClick.AddListener(() => { Click(); ShowMainMenu(); });
+
+            // Campus Map navigation
+            if (buildingButtons != null)
+            {
+                for (int i = 0; i < buildingButtons.Length; i++)
+                {
+                    int idx = i;
+                    if (buildingButtons[idx] != null)
+                        buildingButtons[idx].onClick.AddListener(() => { Click(); mapBuildingIndex = idx; RefreshCampusMap(); });
+                }
+            }
+            if (floorButtons != null)
+            {
+                for (int i = 0; i < floorButtons.Length; i++)
+                {
+                    int idx = i;
+                    if (floorButtons[idx] != null)
+                        floorButtons[idx].onClick.AddListener(() => { Click(); mapFloorIndex = idx; RefreshCampusMap(); });
+                }
+            }
+            if (roomButtons != null)
+            {
+                for (int i = 0; i < roomButtons.Length; i++)
+                {
+                    int idx = i;
+                    if (roomButtons[idx] != null)
+                        roomButtons[idx].onClick.AddListener(() => { Click(); mapSelectedRoomIndex = idx; RefreshCampusMap(); });
+                }
+            }
+
+            // Office gameplay
+            if (doc01Button != null) doc01Button.onClick.AddListener(() => { Click(); SelectDocument(0); });
+            if (doc02Button != null) doc02Button.onClick.AddListener(() => { Click(); SelectDocument(1); });
+            if (doc03Button != null) doc03Button.onClick.AddListener(() => { Click(); SelectDocument(2); });
+            if (dialogueNextButton != null) dialogueNextButton.onClick.AddListener(() => { Click(); OnDialogueNext(); });
+            if (inspectButton != null) inspectButton.onClick.AddListener(() => { Click(); OnInspectActiveDocument(); });
+            if (choice1Button != null) choice1Button.onClick.AddListener(() => { Click(); ChooseOption(0); });
+            if (choice2Button != null) choice2Button.onClick.AddListener(() => { Click(); ChooseOption(1); });
+            if (choice3Button != null) choice3Button.onClick.AddListener(() => { Click(); ChooseOption(2); });
+            if (endDayButton != null) endDayButton.onClick.AddListener(() => { Click(); OnEndDay(); });
+            if (restartButton != null) restartButton.onClick.AddListener(() => { Click(); ResetDay01(); });
+            if (reportToMenuButton != null) reportToMenuButton.onClick.AddListener(() => { Click(); ShowMainMenu(); });
+            if (staffRosterButton != null) staffRosterButton.onClick.AddListener(() => { Click(); ToggleStaffRoster(); });
             if (closeStaffRosterButton != null) closeStaffRosterButton.onClick.AddListener(() =>
             {
+                Click();
                 if (staffRosterPanel != null) staffRosterPanel.SetActive(false);
             });
             WireStaffRosterButtons();
         }
 
-        private sealed class StaffMemberSpec
+        private void Click()
         {
-            public string portraitId;
-            public string fullName;
-            public string role;
-            public string quote;
+            if (audioManager != null) audioManager.PlayClick();
         }
 
-        private static readonly StaffMemberSpec[] StaffRoster =
+        private void SetupAudioSliders()
         {
-            new StaffMemberSpec { portraitId = "vera", fullName = "Вера Лисина", role = "Секретарь приёмной", quote = "Слежу за расписанием, очередью посетителей и сводками диспетчера." },
-            new StaffMemberSpec { portraitId = "irina", fullName = "Ирина Корнеева", role = "Координатор цифровых дисциплин", quote = "Отвечаю за компьютерные классы и цифровую базу занятий." },
-            new StaffMemberSpec { portraitId = "dasha", fullName = "Даша Полынская", role = "Организатор студенческих проектов", quote = "Собираю студенческие команды и готовлю показы к Дню открытых дверей." },
-            new StaffMemberSpec { portraitId = "mark", fullName = "Марк Свиридов", role = "Партнёр «Пульс Инжиниринг»", quote = "Предлагаю практические кейсы и стажировки для старших курсов." },
-            new StaffMemberSpec { portraitId = "oleg", fullName = "Олег Воронов", role = "Зав. кафедрой прикладной информатики", quote = "Нагрузка на преподавателей высокая, но мы готовы запускать новые модули." },
-            new StaffMemberSpec { portraitId = "elena", fullName = "Елена Соколова", role = "Декан факультета управления", quote = "Главное — удержать баланс между качеством программ и сроками сессии." },
-            new StaffMemberSpec { portraitId = "sergey", fullName = "Сергей Мельников", role = "Проректор по учебной работе", quote = "Любое расширение классов нужно сверять с учебным планом и аккредитацией." },
-            new StaffMemberSpec { portraitId = "natalia", fullName = "Наталья Крылова", role = "Главный бухгалтер", quote = "ФОТ пятницы и обязательные платежи должны закрываться без кассовых разрывов." },
-            new StaffMemberSpec { portraitId = "viktor", fullName = "Виктор Громов", role = "Комендант корпуса «Лира»", quote = "Аудитория Л-204 одна на три заявки — чудес вместимости не бывает." },
-            new StaffMemberSpec { portraitId = "anna", fullName = "Анна Белова", role = "Куратор проектного центра", quote = "При подтверждённом договоре помогу вывести студенческие группы на защиту." }
-        };
+            if (audioManager == null) return;
+            if (masterVolumeSlider != null)
+            {
+                masterVolumeSlider.SetValueWithoutNotify(audioManager.MasterVolume);
+                masterVolumeSlider.onValueChanged.AddListener(v => { audioManager.SetMasterVolume(v); UpdateAudioLabels(); });
+            }
+            if (musicVolumeSlider != null)
+            {
+                musicVolumeSlider.SetValueWithoutNotify(audioManager.MusicVolume);
+                musicVolumeSlider.onValueChanged.AddListener(v => { audioManager.SetMusicVolume(v); UpdateAudioLabels(); });
+            }
+            if (voiceVolumeSlider != null)
+            {
+                voiceVolumeSlider.SetValueWithoutNotify(audioManager.VoiceVolume);
+                voiceVolumeSlider.onValueChanged.AddListener(v => { audioManager.SetVoiceVolume(v); UpdateAudioLabels(); });
+            }
+            UpdateAudioLabels();
+        }
+
+        private void UpdateAudioLabels()
+        {
+            if (audioManager == null) return;
+            if (masterVolumeValueText != null) masterVolumeValueText.text = $"{Mathf.RoundToInt(audioManager.MasterVolume * 100f)}%";
+            if (musicVolumeValueText != null) musicVolumeValueText.text = $"{Mathf.RoundToInt(audioManager.MusicVolume * 100f)}%";
+            if (voiceVolumeValueText != null) voiceVolumeValueText.text = $"{Mathf.RoundToInt(audioManager.VoiceVolume * 100f)}%";
+        }
+
+        private void SelectDifficulty(DifficultyLevel level)
+        {
+            selectedDifficulty = level;
+            if (difficultyDescriptionText != null)
+            {
+                switch (level)
+                {
+                    case DifficultyLevel.Calm:
+                        difficultyDescriptionText.text = "Режим «Спокойный»: Бюджет 2 500 000 ₽ · 3 проверки · +5 к стартовым показателям Академии";
+                        break;
+                    case DifficultyLevel.Crisis:
+                        difficultyDescriptionText.text = "Режим «Кризис»: Бюджет 1 500 000 ₽ · 1 проверка · −5 к стартовым показателям Академии";
+                        break;
+                    default:
+                        difficultyDescriptionText.text = "Режим «Обычный»: Бюджет 2 000 000 ₽ · 2 проверки · Сбалансированный старт";
+                        break;
+                }
+            }
+        }
+
+        private void ShowMainMenu()
+        {
+            if (typingRoutine != null) StopCoroutine(typingRoutine);
+            isTyping = false;
+            if (avatar != null) avatar.SetTalking(false);
+
+            if (mainMenuPanel != null) mainMenuPanel.SetActive(true);
+            if (gameplayRoot != null) gameplayRoot.SetActive(false);
+            if (audioSettingsPanel != null) audioSettingsPanel.SetActive(false);
+            if (campusMapPanel != null) campusMapPanel.SetActive(false);
+            if (staffRosterPanel != null) staffRosterPanel.SetActive(false);
+            if (reportPanel != null) reportPanel.SetActive(false);
+
+            if (audioManager != null) audioManager.PlayMenuMusic();
+        }
+
+        private void StartOfficeGameplay()
+        {
+            if (mainMenuPanel != null) mainMenuPanel.SetActive(false);
+            if (gameplayRoot != null) gameplayRoot.SetActive(true);
+            if (audioManager != null) audioManager.PlayOfficeMusic();
+            ResetDay01();
+        }
+
+        private void OpenAudioSettings()
+        {
+            UpdateAudioLabels();
+            if (audioSettingsPanel != null) audioSettingsPanel.SetActive(true);
+        }
+
+        private void OpenCampusMap()
+        {
+            if (campusMapPanel != null) campusMapPanel.SetActive(true);
+            RefreshCampusMap();
+        }
+
+        private void RefreshCampusMap()
+        {
+            string bLetter = BuildingLetters[Mathf.Clamp(mapBuildingIndex, 0, BuildingLetters.Length - 1)];
+            int floor = Mathf.Clamp(mapFloorIndex, 0, 2) + 1;
+
+            if (roomButtons != null)
+            {
+                for (int i = 0; i < roomButtons.Length && i < 6; i++)
+                {
+                    int roomNum = floor * 100 + (i + 1);
+                    string code = $"{bLetter}-{roomNum}";
+                    bool isConflictRoom = code == "B-204";
+                    if (roomButtonTexts != null && i < roomButtonTexts.Length && roomButtonTexts[i] != null)
+                    {
+                        string status = isConflictRoom ? "Спорная (3 заявки)" : GetRoomPurpose(bLetter, floor, i + 1);
+                        roomButtonTexts[i].text = $"<b>{code}</b>\n<size=14>{status}</size>";
+                    }
+                }
+            }
+
+            if (campusInfoText != null)
+            {
+                int selNum = floor * 100 + (Mathf.Clamp(mapSelectedRoomIndex, 0, 5) + 1);
+                string selCode = $"{bLetter}-{selNum}";
+                string bDesc = BuildingNames[Mathf.Clamp(mapBuildingIndex, 0, BuildingNames.Length - 1)];
+                string extra = selCode == "B-204"
+                    ? "ВНИМАНИЕ (День 01): На 14:00–17:00 Дня 04 претендуют сразу 3 заявки (Ирина, Даша, Марк). Вместимость по плану БТИ: 20 мест."
+                    : $"Назначение: {GetRoomPurpose(bLetter, floor, mapSelectedRoomIndex + 1)} · Этаж {floor} · Вместимость: 18–30 чел.";
+                campusInfoText.text = $"<b>{bDesc}</b>\nВыбран кабинет: <b>{selCode}</b> — {extra}";
+            }
+        }
+
+        private static string GetRoomPurpose(string building, int floor, int index)
+        {
+            if (building == "A")
+                return floor == 1 ? $"Приёмная / Канцелярия {index}" : (floor == 2 ? $"Кабинет руководства {index}" : $"Методический отдел {index}");
+            if (building == "B")
+                return floor == 2 && index == 4 ? "Л-204 · IT-аудитория" : $"Учебная аудитория {index}";
+            if (building == "C")
+                return $"Проектная студия {index}";
+            return $"Лаборатория / Мастерская {index}";
+        }
 
         private void WireStaffRosterButtons()
         {
@@ -290,6 +535,7 @@ namespace TAU.Presentation
                 {
                     staffMemberButtons[idx].onClick.AddListener(() =>
                     {
+                        Click();
                         showingIntro = false;
                         ShowDialogue(spec.portraitId, spec.fullName, spec.role, new[] { spec.quote });
                     });
@@ -305,14 +551,25 @@ namespace TAU.Presentation
 
         public void ResetDay01()
         {
-            const long openingKopecks = 200000000L; // 2 000 000 ₽
-            var metrics = new AcademyMetricsDto(52, 48, 50, 45, 47);
+            long openingKopecks = selectedDifficulty == DifficultyLevel.Calm
+                ? 250000000L
+                : (selectedDifficulty == DifficultyLevel.Crisis ? 150000000L : 200000000L);
+            int delta = selectedDifficulty == DifficultyLevel.Calm
+                ? 5
+                : (selectedDifficulty == DifficultyLevel.Crisis ? -5 : 0);
+            maxInspectionsForDifficulty = selectedDifficulty == DifficultyLevel.Calm
+                ? 3
+                : (selectedDifficulty == DifficultyLevel.Crisis ? 1 : 2);
+
+            var metrics = new AcademyMetricsDto(52 + delta, 48 + delta, 50 + delta, 45 + delta, 47 + delta);
             var rng = Pcg32.FromSeed(20261129UL, 1UL);
+            string diffId = selectedDifficulty.ToString().ToLowerInvariant();
+
             var header = new GameStateSnapshotDto(
                 revision: 0,
                 campaignId: "day01-unity",
                 campaignSeed: 20261129UL,
-                difficultyId: "normal",
+                difficultyId: diffId,
                 contentVersion: "0.1.0",
                 dayIndex: 0,
                 isFinished: false,
@@ -338,7 +595,7 @@ namespace TAU.Presentation
             stagedChoices.Clear();
             inspectedDocs.Clear();
             chosenLabels.Clear();
-            inspectionsRemaining = 2;
+            inspectionsRemaining = maxInspectionsForDifficulty;
             activeDocIndex = -1;
             showingIntro = true;
 
@@ -353,7 +610,7 @@ namespace TAU.Presentation
                 new[]
                 {
                     "Доброе утро! На сегодня три посетителя, и у каждого уже готов план.",
-                    "Обратите внимание на приложения и номер аудитории — иногда там больше правды, чем на первой странице."
+                    "Обратите внимание на приложения и номер аудитории (B-204 / Л-204) — иногда там больше правды, чем на первой странице."
                 });
 
             RefreshAllUI();
@@ -372,6 +629,7 @@ namespace TAU.Presentation
 
         private void ShowDialogue(string portraitId, string speaker, string role, string[] lines)
         {
+            currentSpeakerId = portraitId;
             SetPortrait(portraitId);
             if (speakerNameText != null) speakerNameText.text = speaker;
             if (speakerRoleText != null) speakerRoleText.text = role;
@@ -416,10 +674,20 @@ namespace TAU.Presentation
             if (dialogueBodyText != null) dialogueBodyText.text = string.Empty;
 
             var sb = new StringBuilder(line.Length);
+            int voiceStep = 0;
             for (int i = 0; i < line.Length; i++)
             {
-                sb.Append(line[i]);
+                char ch = line[i];
+                sb.Append(ch);
                 if (dialogueBodyText != null) dialogueBodyText.text = sb.ToString();
+
+                if (!char.IsWhiteSpace(ch) && !char.IsPunctuation(ch))
+                {
+                    if (voiceStep % 3 == 0 && audioManager != null)
+                        audioManager.PlayVoiceBlip(currentSpeakerId);
+                    voiceStep++;
+                }
+
                 yield return new WaitForSeconds(0.022f);
             }
 
@@ -488,7 +756,6 @@ namespace TAU.Presentation
             stagedChoices[doc.docId] = new Day01DocumentChoice(spec.commandId, spec.effects);
             chosenLabels[doc.docId] = spec.label;
 
-            // Advance to next undecided document automatically for smooth flow
             for (int i = 0; i < docs.Length; i++)
             {
                 if (!stagedChoices.ContainsKey(docs[i].docId))
@@ -535,8 +802,11 @@ namespace TAU.Presentation
             sb.AppendLine($"Изменение:        <b>{FormatRub(h.BalanceKopecks - h.OpeningBalanceKopecks)}</b>");
             sb.AppendLine();
             sb.AppendLine("<b>Показатели Академии:</b>");
-            sb.AppendLine($"Q (Качество): {m.EducationQuality}/100  |  S (Студенты): {m.StudentSatisfaction}/100");
-            sb.AppendLine($"M (Сотрудники): {m.StaffMorale}/100  |  E (Партнёры): {m.EmployerTrust}/100  |  R (Репутация): {m.PublicReputation}/100");
+            sb.AppendLine($"• Качество обучения (Q): <b>{m.EducationQuality}/100</b> — уровень программ и техники");
+            sb.AppendLine($"• Студенты (S): <b>{m.StudentSatisfaction}/100</b> — удовлетворённость и активность студентов");
+            sb.AppendLine($"• Сотрудники (M): <b>{m.StaffMorale}/100</b> — настрой и нагрузка преподавателей и штата");
+            sb.AppendLine($"• Партнёры (E): <b>{m.EmployerTrust}/100</b> — доверие компаний-работодателей");
+            sb.AppendLine($"• Репутация (R): <b>{m.PublicReputation}/100</b> — престиж Академии среди абитуриентов и города");
             sb.AppendLine();
             sb.AppendLine("<b>Проводки Ledger:</b>");
             if (result.Next.Finance.Ledger.Entries.Count == 0)
@@ -551,13 +821,14 @@ namespace TAU.Presentation
 
             sb.AppendLine();
             sb.AppendLine("<b>Событие конца дня:</b>");
-            sb.AppendLine("Вера приносит сводку диспетчера по аудитории Л-204 (День 04, 14:00–17:00) — последствия принятых решений проявятся на Днях 02–05.");
+            sb.AppendLine("Вера приносит сводку диспетчера по аудитории B-204 / Л-204 (День 04, 14:00–17:00) — последствия проявятся на Днях 02–05.");
 
             reportBodyText.text = sb.ToString();
         }
 
         private void RefreshAllUI()
         {
+            if (liveState == null) return;
             long previewCash = liveState.Header.BalanceKopecks;
             int q = liveState.Header.Metrics.EducationQuality;
             int s = liveState.Header.Metrics.StudentSatisfaction;
@@ -565,7 +836,7 @@ namespace TAU.Presentation
             int e = liveState.Header.Metrics.EmployerTrust;
             int r = liveState.Header.Metrics.PublicReputation;
 
-            if (!liveState.Header.IsFinished)
+            if (liveState.Header.DayIndex == 0 && !liveState.Header.IsFinished)
             {
                 foreach (var c in stagedChoices.Values)
                 {
@@ -580,8 +851,9 @@ namespace TAU.Presentation
 
             if (hudDayText != null) hudDayText.text = "ДЕНЬ 01 · 1 СЕНТЯБРЯ";
             if (hudBudgetText != null) hudBudgetText.text = $"Бюджет: {FormatRub(previewCash)}";
-            if (hudMetricsText != null) hudMetricsText.text = $"Q:{q}  S:{s}  M:{m}  E:{e}  R:{r}";
-            if (hudInspectionsText != null) hudInspectionsText.text = $"Проверки: {inspectionsRemaining}/2";
+            if (hudMetricsText != null)
+                hudMetricsText.text = $"Качество:{q}  Студенты:{s}  Сотрудники:{m}  Партнёры:{e}  Репутация:{r}";
+            if (hudInspectionsText != null) hudInspectionsText.text = $"Проверки: {inspectionsRemaining}/{maxInspectionsForDifficulty}";
 
             UpdateQueueButton(doc01ButtonText, docs[0]);
             UpdateQueueButton(doc02ButtonText, docs[1]);
@@ -628,7 +900,7 @@ namespace TAU.Presentation
         {
             if (label != null) label.text = spec.label;
             if (btn != null)
-                btn.interactable = liveState.Header.DayIndex == 0 && !liveState.Header.IsFinished && (!spec.requiresInspection || isInspected);
+                btn.interactable = liveState != null && liveState.Header.DayIndex == 0 && !liveState.Header.IsFinished && (!spec.requiresInspection || isInspected);
         }
 
         private static string FormatRub(long kopecks)

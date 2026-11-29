@@ -37,6 +37,13 @@
    - В `unity/Assets/Art/UI/` (сгенерированы через Codex) добавлены 12 уникальных 9-slice pixel-art спрайтов: `btn_queue_card`, `btn_inspect`, `btn_choice_approve`, `btn_choice_alt`, `btn_choice_reject`, `btn_end_day`, `btn_dialogue_next`, `btn_staff_roster`, `btn_restart`, `panel_dark_frame`, `panel_paper_frame`, `panel_dialogue_frame`.
    - `Assets/Editor/TauSceneBuilder.cs` (`TAU → Rebuild Day 01 Scene`) автоматически настраивает `Sprite` / `Point` / `Uncompressed` / `spriteBorder (16,16,16,16)`, строит всю иерархию UI в `Assets/Scenes/Main.unity` (включая `StaffRosterPanel` на 10 сотрудников) и связывает все поля `TauDay01Controller` в Inspector.
 
+5. **URP, Главное меню, 3 сложности, Звук/Голоса, Русские метрики и Карта ТАУ:**
+   - Подключён `com.unity.render-pipelines.universal` (`17.5.0`) + `Assets/Settings/UniversalRP.asset` & `Renderer2D.asset` (из `TAOM2D`) для устранения предупреждения о deprecated Built-in Render Pipeline.
+   - Добавлен `TauAudioManager.cs`: фоновая музыка меню (`bgm_menu.wav`), музыка кабинета (`bgm_office.wav`), звук клика (`sfx_click.wav`) и **10 уникальных голосов** (`Assets/Audio/Voices/voice_*.wav`) для каждого сотрудника/посетителя.
+   - Добавлено главное меню (`MainMenuPanel`) с **3 режимами сложности** (`Спокойный`, `Обычный`, `Кризис`), настройками звука (`Master`, `Music`, `Voices`) и выходом.
+   - Показатели `Q/S/M/E/R` переведены на понятный русский язык (`Качество`, `Студенты`, `Сотрудники`, `Партнёры`, `Репутация` + подробная расшифровка в отчёте).
+   - Добавлена интерактивная **«Карта кампуса ТАУ»** (`CampusMapPanel` + `tau_campus_map.png`): корпуса **A, B, C, E**, этажи **1–3**, по **6 кабинетов** на каждом этаже (`A-101..A-106`, ..., `E-301..E-306`, с подсветкой спорной `B-204 / Л-204`).
+
 ## 2. Проверка
 
 - `dotnet` (Unity SDK): `TAU.Core.GoldenRunner` (5/5 PASS), `NpcConditionGolden` (3/3 PASS).

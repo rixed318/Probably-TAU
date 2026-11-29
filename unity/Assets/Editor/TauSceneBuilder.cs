@@ -5,6 +5,7 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem.UI;
+using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
@@ -18,7 +19,7 @@ namespace TAU.Editor
         public static void BuildDay01SceneMenu()
         {
             BuildDay01Scene();
-            Debug.Log("[TAU] Rebuilt Assets/Scenes/Main.unity");
+            Debug.Log("[TAU] Rebuilt Assets/Scenes/Main.unity with MainMenu, Audio, URP, and Campus Map.");
         }
 
         public static void BuildDay01SceneBatch()
@@ -29,7 +30,7 @@ namespace TAU.Editor
 
         public static void BuildDay01Scene()
         {
-            ConfigureSprites();
+            ConfigureSpritesAndPipeline();
 
             if (!Directory.Exists("Assets/Scenes"))
                 Directory.CreateDirectory("Assets/Scenes");
@@ -65,39 +66,60 @@ namespace TAU.Editor
             Sprite panelDark = LoadSprite("Assets/Art/UI/panel_dark_frame.png");
             Sprite panelPaper = LoadSprite("Assets/Art/UI/panel_paper_frame.png");
             Sprite panelDlg = LoadSprite("Assets/Art/UI/panel_dialogue_frame.png");
+            Sprite queueSprite = LoadSprite("Assets/Art/UI/btn_queue_card.png");
+            Sprite endDaySprite = LoadSprite("Assets/Art/UI/btn_end_day.png");
+            Sprite staffSprite = LoadSprite("Assets/Art/UI/btn_staff_roster.png");
+            Sprite dlgNextSprite = LoadSprite("Assets/Art/UI/btn_dialogue_next.png");
+            Sprite inspectSprite = LoadSprite("Assets/Art/UI/btn_inspect.png");
+            Sprite approveSprite = LoadSprite("Assets/Art/UI/btn_choice_approve.png");
+            Sprite altSprite = LoadSprite("Assets/Art/UI/btn_choice_alt.png");
+            Sprite rejectSprite = LoadSprite("Assets/Art/UI/btn_choice_reject.png");
+            Sprite restartSprite = LoadSprite("Assets/Art/UI/btn_restart.png");
 
             // Background
             var bgGo = CreateImage("OfficeBackground", canvasGo.transform, LoadSprite("Assets/Art/office_bg.png"), Color.white, Image.Type.Simple);
             StretchFull(bgGo.GetComponent<RectTransform>());
 
-            // Subtle vignette
             var shadeGo = CreateImage("BackdropTint", canvasGo.transform, null, new Color(0.04f, 0.10f, 0.09f, 0.25f), Image.Type.Simple);
             StretchFull(shadeGo.GetComponent<RectTransform>());
 
+            // ==================== GAMEPLAY ROOT ====================
+            var gameplayRoot = new GameObject("GameplayRoot");
+            gameplayRoot.transform.SetParent(canvasGo.transform, false);
+            StretchFull(gameplayRoot.AddComponent<RectTransform>());
+
             // Top HUD
-            var hudPanel = CreatePanel("TopHUD", canvasGo.transform, panelDark, Color.white);
+            var hudPanel = CreatePanel("TopHUD", gameplayRoot.transform, panelDark, Color.white);
             SetRect(hudPanel.GetComponent<RectTransform>(), new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(24f, -84f), new Vector2(-24f, -16f));
 
-            var hudDay = CreateText("DayText", hudPanel.transform, uiFont, 24, TextAnchor.MiddleLeft, Hex("#C6A36C"), "ДЕНЬ 01");
-            SetRect(hudDay.rectTransform, new Vector2(0f, 0f), new Vector2(0.25f, 1f), new Vector2(24f, 0f), Vector2.zero);
+            var hudDay = CreateText("DayText", hudPanel.transform, uiFont, 22, TextAnchor.MiddleLeft, Hex("#C6A36C"), "ДЕНЬ 01");
+            SetRect(hudDay.rectTransform, new Vector2(0f, 0f), new Vector2(0.16f, 1f), new Vector2(20f, 0f), Vector2.zero);
 
-            var hudBudget = CreateText("BudgetText", hudPanel.transform, uiFont, 26, TextAnchor.MiddleCenter, Hex("#EDE2C9"), "Бюджет: 2 000 000 ₽");
-            SetRect(hudBudget.rectTransform, new Vector2(0.25f, 0f), new Vector2(0.50f, 1f), Vector2.zero, Vector2.zero);
+            var hudBudget = CreateText("BudgetText", hudPanel.transform, uiFont, 22, TextAnchor.MiddleLeft, Hex("#EDE2C9"), "Бюджет: 2 000 000 ₽");
+            SetRect(hudBudget.rectTransform, new Vector2(0.16f, 0f), new Vector2(0.35f, 1f), Vector2.zero, Vector2.zero);
 
-            var hudMetrics = CreateText("MetricsText", hudPanel.transform, uiFont, 22, TextAnchor.MiddleCenter, Hex("#85BA9B"), "Q:52  S:48  M:50  E:45  R:47");
-            SetRect(hudMetrics.rectTransform, new Vector2(0.50f, 0f), new Vector2(0.82f, 1f), Vector2.zero, Vector2.zero);
+            var hudMetrics = CreateText("MetricsText", hudPanel.transform, uiFont, 18, TextAnchor.MiddleCenter, Hex("#85BA9B"), "Качество:52  Студенты:48  Сотрудники:50  Партнёры:45  Репутация:47");
+            SetRect(hudMetrics.rectTransform, new Vector2(0.35f, 0f), new Vector2(0.73f, 1f), Vector2.zero, Vector2.zero);
 
-            var hudInspections = CreateText("InspectionsText", hudPanel.transform, uiFont, 22, TextAnchor.MiddleRight, Hex("#EDE2C9"), "Проверки: 2/2");
-            SetRect(hudInspections.rectTransform, new Vector2(0.82f, 0f), new Vector2(1f, 1f), Vector2.zero, new Vector2(-24f, 0f));
+            var hudInspections = CreateText("InspectionsText", hudPanel.transform, uiFont, 18, TextAnchor.MiddleCenter, Hex("#EDE2C9"), "Проверки: 2/2");
+            SetRect(hudInspections.rectTransform, new Vector2(0.73f, 0f), new Vector2(0.83f, 1f), Vector2.zero, Vector2.zero);
+
+            var (hudMapBtn, _) = CreateSpriteButton("HudMapButton", hudPanel.transform, uiFont, staffSprite, "Карта", Hex("#EDE2C9"), 16);
+            SetRect(hudMapBtn.GetComponent<RectTransform>(), new Vector2(0.835f, 0.14f), new Vector2(0.89f, 0.86f), Vector2.zero, Vector2.zero);
+
+            var (hudAudioBtn, _) = CreateSpriteButton("HudAudioButton", hudPanel.transform, uiFont, dlgNextSprite, "Звук", Hex("#EDE2C9"), 16);
+            SetRect(hudAudioBtn.GetComponent<RectTransform>(), new Vector2(0.895f, 0.14f), new Vector2(0.945f, 0.86f), Vector2.zero, Vector2.zero);
+
+            var (hudMenuBtn, _) = CreateSpriteButton("HudMenuButton", hudPanel.transform, uiFont, rejectSprite, "Меню", Hex("#F7EFDF"), 16);
+            SetRect(hudMenuBtn.GetComponent<RectTransform>(), new Vector2(0.95f, 0.14f), new Vector2(0.99f, 0.86f), Vector2.zero, Vector2.zero);
 
             // Left Queue Panel
-            var queuePanel = CreatePanel("LeftQueuePanel", canvasGo.transform, panelDark, Color.white);
+            var queuePanel = CreatePanel("LeftQueuePanel", gameplayRoot.transform, panelDark, Color.white);
             SetRect(queuePanel.GetComponent<RectTransform>(), new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(24f, 24f), new Vector2(360f, -104f));
 
             var queueTitle = CreateText("QueueTitle", queuePanel.transform, uiFont, 24, TextAnchor.MiddleLeft, Hex("#C6A36C"), "Очередь на приём");
             SetRect(queueTitle.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(20f, -64f), new Vector2(-20f, -16f));
 
-            Sprite queueSprite = LoadSprite("Assets/Art/UI/btn_queue_card.png");
             var (doc1Btn, doc1Txt) = CreateSpriteButton("Doc01Button", queuePanel.transform, uiFont, queueSprite, "DOC-01\nИрина Корнеева", Hex("#EDE2C9"), 20);
             SetRect(doc1Btn.GetComponent<RectTransform>(), new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(20f, -180f), new Vector2(-20f, -84f));
 
@@ -107,19 +129,19 @@ namespace TAU.Editor
             var (doc3Btn, doc3Txt) = CreateSpriteButton("Doc03Button", queuePanel.transform, uiFont, queueSprite, "DOC-03\nМарк Свиридов", Hex("#EDE2C9"), 20);
             SetRect(doc3Btn.GetComponent<RectTransform>(), new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(20f, -412f), new Vector2(-20f, -316f));
 
-            var (staffBtn, _) = CreateSpriteButton("StaffRosterButton", queuePanel.transform, uiFont, LoadSprite("Assets/Art/UI/btn_staff_roster.png"), "Штат и кафедра (10)", Hex("#EDE2C9"), 20);
+            var (staffBtn, _) = CreateSpriteButton("StaffRosterButton", queuePanel.transform, uiFont, staffSprite, "Штат и кафедра (10)", Hex("#EDE2C9"), 20);
             SetRect(staffBtn.GetComponent<RectTransform>(), new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(20f, 140f), new Vector2(-20f, 212f));
 
-            var (endDayBtn, _) = CreateSpriteButton("EndDayButton", queuePanel.transform, uiFont, LoadSprite("Assets/Art/UI/btn_end_day.png"), "Завершить день\nи открыть отчёт", Hex("#0B1917"), 22);
+            var (endDayBtn, _) = CreateSpriteButton("EndDayButton", queuePanel.transform, uiFont, endDaySprite, "Завершить день\nи открыть отчёт", Hex("#0B1917"), 22);
             SetRect(endDayBtn.GetComponent<RectTransform>(), new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(20f, 20f), new Vector2(-20f, 120f));
 
             // Center Stage: Talking Avatar + Dialogue Box
-            var portraitGo = CreateImage("AvatarPortrait", canvasGo.transform, LoadSprite("Assets/Art/vera_lisina_closed.png"), Color.white, Image.Type.Simple);
+            var portraitGo = CreateImage("AvatarPortrait", gameplayRoot.transform, LoadSprite("Assets/Art/vera_lisina_closed.png"), Color.white, Image.Type.Simple);
             portraitGo.GetComponent<Image>().preserveAspect = true;
             SetRect(portraitGo.GetComponent<RectTransform>(), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-340f, -80f), new Vector2(60f, 320f));
             var talkingAvatar = portraitGo.AddComponent<TalkingAvatar2D>();
 
-            var dlgPanel = CreatePanel("DialogueBox", canvasGo.transform, panelDlg, Color.white);
+            var dlgPanel = CreatePanel("DialogueBox", gameplayRoot.transform, panelDlg, Color.white);
             SetRect(dlgPanel.GetComponent<RectTransform>(), new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(384f, 24f), new Vector2(-620f, 280f));
 
             var speakerName = CreateText("SpeakerName", dlgPanel.transform, uiFont, 26, TextAnchor.MiddleLeft, Hex("#C6A36C"), "Вера Лисина");
@@ -131,11 +153,11 @@ namespace TAU.Editor
             var dlgBody = CreateText("DialogueBody", dlgPanel.transform, uiFont, 22, TextAnchor.UpperLeft, Hex("#F7EFDF"), "");
             SetRect(dlgBody.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(24f, 74f), new Vector2(-24f, -62f));
 
-            var (dlgNextBtn, dlgNextTxt) = CreateSpriteButton("DialogueNextButton", dlgPanel.transform, uiFont, LoadSprite("Assets/Art/UI/btn_dialogue_next.png"), "Далее ▸", Hex("#EDE2C9"), 20);
+            var (dlgNextBtn, dlgNextTxt) = CreateSpriteButton("DialogueNextButton", dlgPanel.transform, uiFont, dlgNextSprite, "Далее ▸", Hex("#EDE2C9"), 20);
             SetRect(dlgNextBtn.GetComponent<RectTransform>(), new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-300f, 16f), new Vector2(-20f, 64f));
 
             // Right Document Panel
-            var docPanel = CreatePanel("RightDocumentPanel", canvasGo.transform, panelPaper, Color.white);
+            var docPanel = CreatePanel("RightDocumentPanel", gameplayRoot.transform, panelPaper, Color.white);
             SetRect(docPanel.GetComponent<RectTransform>(), new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(-596f, 24f), new Vector2(-24f, -104f));
 
             var docTitle = CreateText("DocTitle", docPanel.transform, uiFont, 24, TextAnchor.UpperLeft, Hex("#263E36"), "Документ");
@@ -144,29 +166,29 @@ namespace TAU.Editor
             var docDetails = CreateText("DocDetails", docPanel.transform, uiFont, 20, TextAnchor.UpperLeft, Hex("#263E36"), "");
             SetRect(docDetails.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(24f, -260f), new Vector2(-24f, -92f));
 
-            var (inspectBtn, _) = CreateSpriteButton("InspectButton", docPanel.transform, uiFont, LoadSprite("Assets/Art/UI/btn_inspect.png"), "Проверить сведения (бесплатно)", Hex("#0B1917"), 20);
+            var (inspectBtn, _) = CreateSpriteButton("InspectButton", docPanel.transform, uiFont, inspectSprite, "Проверить сведения (бесплатно)", Hex("#0B1917"), 20);
             SetRect(inspectBtn.GetComponent<RectTransform>(), new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(24f, -330f), new Vector2(-24f, -274f));
 
             var inspectRes = CreateText("InspectionResult", docPanel.transform, uiFont, 19, TextAnchor.UpperLeft, Hex("#193A31"), "");
             SetRect(inspectRes.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(24f, -450f), new Vector2(-24f, -342f));
 
-            var (ch1Btn, ch1Txt) = CreateSpriteButton("Choice1Button", docPanel.transform, uiFont, LoadSprite("Assets/Art/UI/btn_choice_approve.png"), "Выбор 1", Hex("#F7EFDF"), 19);
+            var (ch1Btn, ch1Txt) = CreateSpriteButton("Choice1Button", docPanel.transform, uiFont, approveSprite, "Выбор 1", Hex("#F7EFDF"), 19);
             SetRect(ch1Btn.GetComponent<RectTransform>(), new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(24f, 224f), new Vector2(-24f, 294f));
 
-            var (ch2Btn, ch2Txt) = CreateSpriteButton("Choice2Button", docPanel.transform, uiFont, LoadSprite("Assets/Art/UI/btn_choice_alt.png"), "Выбор 2", Hex("#F7EFDF"), 19);
+            var (ch2Btn, ch2Txt) = CreateSpriteButton("Choice2Button", docPanel.transform, uiFont, altSprite, "Выбор 2", Hex("#F7EFDF"), 19);
             SetRect(ch2Btn.GetComponent<RectTransform>(), new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(24f, 134f), new Vector2(-24f, 204f));
 
-            var (ch3Btn, ch3Txt) = CreateSpriteButton("Choice3Button", docPanel.transform, uiFont, LoadSprite("Assets/Art/UI/btn_choice_reject.png"), "Выбор 3", Hex("#F7EFDF"), 19);
+            var (ch3Btn, ch3Txt) = CreateSpriteButton("Choice3Button", docPanel.transform, uiFont, rejectSprite, "Выбор 3", Hex("#F7EFDF"), 19);
             SetRect(ch3Btn.GetComponent<RectTransform>(), new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(24f, 44f), new Vector2(-24f, 114f));
 
-            // Staff Roster Overlay (10 academy staff/faculty members)
-            var staffPanel = CreatePanel("StaffRosterPanel", canvasGo.transform, panelDark, Color.white);
-            SetRect(staffPanel.GetComponent<RectTransform>(), new Vector2(0.20f, 0.14f), new Vector2(0.80f, 0.88f), Vector2.zero, Vector2.zero);
+            // Staff Roster Overlay
+            var staffPanel = CreatePanel("StaffRosterPanel", gameplayRoot.transform, panelDark, Color.white);
+            SetRect(staffPanel.GetComponent<RectTransform>(), new Vector2(0.18f, 0.12f), new Vector2(0.82f, 0.88f), Vector2.zero, Vector2.zero);
 
-            var staffTitle = CreateText("StaffRosterTitle", staffPanel.transform, uiFont, 26, TextAnchor.MiddleLeft, Hex("#C6A36C"), "Преподавательский состав и работники ТАУ (нажмите для реплики)");
+            var staffTitle = CreateText("StaffRosterTitle", staffPanel.transform, uiFont, 24, TextAnchor.MiddleLeft, Hex("#C6A36C"), "Преподавательский состав и работники ТАУ (нажмите для реплики)");
             SetRect(staffTitle.rectTransform, new Vector2(0f, 1f), new Vector2(0.84f, 1f), new Vector2(28f, -68f), new Vector2(0f, -16f));
 
-            var (closeStaffBtn, _) = CreateSpriteButton("CloseStaffRosterButton", staffPanel.transform, uiFont, LoadSprite("Assets/Art/UI/btn_choice_reject.png"), "Закрыть", Hex("#F7EFDF"), 18);
+            var (closeStaffBtn, _) = CreateSpriteButton("CloseStaffRosterButton", staffPanel.transform, uiFont, rejectSprite, "Закрыть", Hex("#F7EFDF"), 18);
             SetRect(closeStaffBtn.GetComponent<RectTransform>(), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-170f, -66f), new Vector2(-24f, -18f));
 
             var staffBtns = new Button[10];
@@ -188,26 +210,189 @@ namespace TAU.Editor
             staffPanel.SetActive(false);
 
             // End-of-Day Report Overlay
-            var reportPanel = CreatePanel("EndDayReportPanel", canvasGo.transform, panelDlg, Color.white);
-            SetRect(reportPanel.GetComponent<RectTransform>(), new Vector2(0.12f, 0.1f), new Vector2(0.88f, 0.9f), Vector2.zero, Vector2.zero);
+            var reportPanel = CreatePanel("EndDayReportPanel", gameplayRoot.transform, panelDlg, Color.white);
+            SetRect(reportPanel.GetComponent<RectTransform>(), new Vector2(0.12f, 0.08f), new Vector2(0.88f, 0.92f), Vector2.zero, Vector2.zero);
 
-            var reportBody = CreateText("ReportBody", reportPanel.transform, uiFont, 24, TextAnchor.UpperLeft, Hex("#F7EFDF"), "");
+            var reportBody = CreateText("ReportBody", reportPanel.transform, uiFont, 21, TextAnchor.UpperLeft, Hex("#F7EFDF"), "");
             reportBody.supportRichText = true;
-            SetRect(reportBody.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(40f, 110f), new Vector2(-40f, -40f));
+            SetRect(reportBody.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(40f, 110f), new Vector2(-40f, -36f));
 
-            var (restartBtn, _) = CreateSpriteButton("RestartButton", reportPanel.transform, uiFont, LoadSprite("Assets/Art/UI/btn_restart.png"), "Начать День 01 заново", Hex("#0B1917"), 22);
-            SetRect(restartBtn.GetComponent<RectTransform>(), new Vector2(0.3f, 0f), new Vector2(0.7f, 0f), new Vector2(0f, 28f), new Vector2(0f, 92f));
+            var (restartBtn, _) = CreateSpriteButton("RestartButton", reportPanel.transform, uiFont, restartSprite, "Начать День 01 заново", Hex("#0B1917"), 20);
+            SetRect(restartBtn.GetComponent<RectTransform>(), new Vector2(0.16f, 0f), new Vector2(0.48f, 0f), new Vector2(0f, 24f), new Vector2(0f, 88f));
+
+            var (reportMenuBtn, _) = CreateSpriteButton("ReportToMenuButton", reportPanel.transform, uiFont, staffSprite, "В главное меню", Hex("#EDE2C9"), 20);
+            SetRect(reportMenuBtn.GetComponent<RectTransform>(), new Vector2(0.52f, 0f), new Vector2(0.84f, 0f), new Vector2(0f, 24f), new Vector2(0f, 88f));
             reportPanel.SetActive(false);
 
-            // Controller GameObject
+            // ==================== MAIN MENU PANEL ====================
+            var mainMenuPanel = CreatePanel("MainMenuPanel", canvasGo.transform, panelDark, new Color(1f, 1f, 1f, 0.96f));
+            SetRect(mainMenuPanel.GetComponent<RectTransform>(), new Vector2(0.20f, 0.10f), new Vector2(0.80f, 0.90f), Vector2.zero, Vector2.zero);
+
+            var mmTitle = CreateText("MenuTitle", mainMenuPanel.transform, uiFont, 42, TextAnchor.MiddleCenter, Hex("#C6A36C"), "ТАУ: ПРЕЗИДЕНТ АКАДЕМИИ");
+            SetRect(mmTitle.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(24f, -96f), new Vector2(-24f, -24f));
+
+            var mmSub = CreateText("MenuSubtitle", mainMenuPanel.transform, uiFont, 20, TextAnchor.MiddleCenter, Hex("#EDE2C9"), "Управленческий симулятор · Тольяттинская академия управления");
+            SetRect(mmSub.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(24f, -138f), new Vector2(-24f, -96f));
+
+            var diffTitle = CreateText("DiffLabel", mainMenuPanel.transform, uiFont, 22, TextAnchor.MiddleCenter, Hex("#85BA9B"), "Выберите режим сложности:");
+            SetRect(diffTitle.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(24f, -200f), new Vector2(-24f, -156f));
+
+            var (diffCalmBtn, _) = CreateSpriteButton("DiffCalmButton", mainMenuPanel.transform, uiFont, approveSprite, "Спокойный", Hex("#F7EFDF"), 22);
+            SetRect(diffCalmBtn.GetComponent<RectTransform>(), new Vector2(0.08f, 1f), new Vector2(0.35f, 1f), new Vector2(0f, -276f), new Vector2(0f, -210f));
+
+            var (diffNormalBtn, _) = CreateSpriteButton("DiffNormalButton", mainMenuPanel.transform, uiFont, inspectSprite, "Обычный", Hex("#0B1917"), 22);
+            SetRect(diffNormalBtn.GetComponent<RectTransform>(), new Vector2(0.37f, 1f), new Vector2(0.63f, 1f), new Vector2(0f, -276f), new Vector2(0f, -210f));
+
+            var (diffCrisisBtn, _) = CreateSpriteButton("DiffCrisisButton", mainMenuPanel.transform, uiFont, rejectSprite, "Кризис", Hex("#F7EFDF"), 22);
+            SetRect(diffCrisisBtn.GetComponent<RectTransform>(), new Vector2(0.65f, 1f), new Vector2(0.92f, 1f), new Vector2(0f, -276f), new Vector2(0f, -210f));
+
+            var diffDesc = CreateText("DiffDescription", mainMenuPanel.transform, uiFont, 20, TextAnchor.MiddleCenter, Hex("#EDE2C9"), "");
+            SetRect(diffDesc.rectTransform, new Vector2(0.06f, 1f), new Vector2(0.94f, 1f), new Vector2(0f, -340f), new Vector2(0f, -284f));
+
+            var (startBtn, _) = CreateSpriteButton("StartGameButton", mainMenuPanel.transform, uiFont, endDaySprite, "Начать рабочий день", Hex("#0B1917"), 26);
+            SetRect(startBtn.GetComponent<RectTransform>(), new Vector2(0.24f, 0f), new Vector2(0.76f, 0f), new Vector2(0f, 290f), new Vector2(0f, 370f));
+
+            var (menuMapBtn, _) = CreateSpriteButton("MenuMapButton", mainMenuPanel.transform, uiFont, staffSprite, "Карта кампуса ТАУ (A / B / C / E)", Hex("#EDE2C9"), 21);
+            SetRect(menuMapBtn.GetComponent<RectTransform>(), new Vector2(0.24f, 0f), new Vector2(0.76f, 0f), new Vector2(0f, 204f), new Vector2(0f, 272f));
+
+            var (menuAudioBtn, _) = CreateSpriteButton("MenuAudioButton", mainMenuPanel.transform, uiFont, dlgNextSprite, "Настройки звука и музыки", Hex("#EDE2C9"), 21);
+            SetRect(menuAudioBtn.GetComponent<RectTransform>(), new Vector2(0.24f, 0f), new Vector2(0.76f, 0f), new Vector2(0f, 120f), new Vector2(0f, 188f));
+
+            var (quitBtn, _) = CreateSpriteButton("QuitGameButton", mainMenuPanel.transform, uiFont, rejectSprite, "Выход", Hex("#F7EFDF"), 20);
+            SetRect(quitBtn.GetComponent<RectTransform>(), new Vector2(0.34f, 0f), new Vector2(0.66f, 0f), new Vector2(0f, 36f), new Vector2(0f, 100f));
+
+            // ==================== AUDIO SETTINGS PANEL ====================
+            var audioPanel = CreatePanel("AudioSettingsPanel", canvasGo.transform, panelDlg, Color.white);
+            SetRect(audioPanel.GetComponent<RectTransform>(), new Vector2(0.25f, 0.22f), new Vector2(0.75f, 0.78f), Vector2.zero, Vector2.zero);
+
+            var audioTitle = CreateText("AudioTitle", audioPanel.transform, uiFont, 30, TextAnchor.MiddleCenter, Hex("#C6A36C"), "Настройки звука");
+            SetRect(audioTitle.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(20f, -72f), new Vector2(-20f, -20f));
+
+            var (masterSlider, masterVal) = CreateSliderRow("MasterVolumeRow", audioPanel.transform, uiFont, "Общая громкость", 0.76f);
+            var (musicSlider, musicVal) = CreateSliderRow("MusicVolumeRow", audioPanel.transform, uiFont, "Фоновая музыка", 0.56f);
+            var (voiceSlider, voiceVal) = CreateSliderRow("VoiceVolumeRow", audioPanel.transform, uiFont, "Голоса и эффекты", 0.36f);
+
+            var (closeAudioBtn, _) = CreateSpriteButton("CloseAudioButton", audioPanel.transform, uiFont, endDaySprite, "Готово", Hex("#0B1917"), 22);
+            SetRect(closeAudioBtn.GetComponent<RectTransform>(), new Vector2(0.32f, 0f), new Vector2(0.68f, 0f), new Vector2(0f, 28f), new Vector2(0f, 92f));
+            audioPanel.SetActive(false);
+
+            // ==================== CAMPUS MAP PANEL ====================
+            var mapPanel = CreatePanel("CampusMapPanel", canvasGo.transform, panelDark, Color.white);
+            SetRect(mapPanel.GetComponent<RectTransform>(), new Vector2(0.10f, 0.08f), new Vector2(0.90f, 0.92f), Vector2.zero, Vector2.zero);
+
+            var mapTitle = CreateText("CampusMapTitle", mapPanel.transform, uiFont, 28, TextAnchor.MiddleLeft, Hex("#C6A36C"), "Карта кампуса ТАУ · Корпуса A, B, C, E (этажи 1–3, по 6 кабинетов)");
+            SetRect(mapTitle.rectTransform, new Vector2(0f, 1f), new Vector2(0.84f, 1f), new Vector2(28f, -68f), new Vector2(0f, -16f));
+
+            var (closeMapBtn, _) = CreateSpriteButton("CloseCampusMapButton", mapPanel.transform, uiFont, rejectSprite, "Закрыть", Hex("#F7EFDF"), 18);
+            SetRect(closeMapBtn.GetComponent<RectTransform>(), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-170f, -66f), new Vector2(-24f, -18f));
+
+            var mapPreview = CreateImage("CampusMapImage", mapPanel.transform, LoadSprite("Assets/Art/tau_campus_map.png"), Color.white, Image.Type.Simple);
+            mapPreview.GetComponent<Image>().preserveAspect = true;
+            SetRect(mapPreview.GetComponent<RectTransform>(), new Vector2(0.02f, 0.30f), new Vector2(0.46f, 0.86f), Vector2.zero, Vector2.zero);
+
+            var bBtns = new Button[4];
+            string[] bLabels = { "Корпус A", "Корпус B", "Корпус C", "Корпус E" };
+            for (int i = 0; i < 4; i++)
+            {
+                float x0 = 0.48f + i * 0.125f;
+                var (bb, _) = CreateSpriteButton($"Building_{bLabels[i]}", mapPanel.transform, uiFont, staffSprite, bLabels[i], Hex("#EDE2C9"), 18);
+                SetRect(bb.GetComponent<RectTransform>(), new Vector2(x0, 0.78f), new Vector2(x0 + 0.115f, 0.87f), Vector2.zero, Vector2.zero);
+                bBtns[i] = bb;
+            }
+
+            var fBtns = new Button[3];
+            for (int i = 0; i < 3; i++)
+            {
+                float x0 = 0.48f + i * 0.165f;
+                var (fb, _) = CreateSpriteButton($"Floor_{i + 1}", mapPanel.transform, uiFont, dlgNextSprite, $"{i + 1} этаж", Hex("#EDE2C9"), 18);
+                SetRect(fb.GetComponent<RectTransform>(), new Vector2(x0, 0.67f), new Vector2(x0 + 0.15f, 0.75f), Vector2.zero, Vector2.zero);
+                fBtns[i] = fb;
+            }
+
+            var rBtns = new Button[6];
+            var rTxts = new Text[6];
+            for (int i = 0; i < 6; i++)
+            {
+                int col = i % 2;
+                int row = i / 2;
+                float x0 = col == 0 ? 0.48f : 0.73f;
+                float x1 = col == 0 ? 0.71f : 0.96f;
+                float y1 = 0.63f - row * 0.12f;
+                float y0 = y1 - 0.10f;
+                var (rb, rt) = CreateSpriteButton($"Room_{i + 1}", mapPanel.transform, uiFont, queueSprite, $"Кабинет {i + 1}", Hex("#EDE2C9"), 17);
+                rt.supportRichText = true;
+                SetRect(rb.GetComponent<RectTransform>(), new Vector2(x0, y0), new Vector2(x1, y1), Vector2.zero, Vector2.zero);
+                rBtns[i] = rb;
+                rTxts[i] = rt;
+            }
+
+            var campusInfo = CreateText("CampusInfoText", mapPanel.transform, uiFont, 20, TextAnchor.UpperLeft, Hex("#F7EFDF"), "");
+            campusInfo.supportRichText = true;
+            SetRect(campusInfo.rectTransform, new Vector2(0.03f, 0.04f), new Vector2(0.97f, 0.27f), Vector2.zero, Vector2.zero);
+            mapPanel.SetActive(false);
+
+            // ==================== AUDIO MANAGER ====================
+            var audioGo = new GameObject("TauAudioManager");
+            var audioMgr = audioGo.AddComponent<TauAudioManager>();
+            var audioSo = new SerializedObject(audioMgr);
+            audioSo.FindProperty("bgmMenu").objectReferenceValue = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/bgm_menu.wav");
+            audioSo.FindProperty("bgmOffice").objectReferenceValue = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/bgm_office.wav");
+            audioSo.FindProperty("sfxClick").objectReferenceValue = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/sfx_click.wav");
+
+            string[] ids = { "vera", "irina", "dasha", "mark", "oleg", "elena", "sergey", "natalia", "viktor", "anna" };
+            float[] pitches = { 1.02f, 0.98f, 1.08f, 0.95f, 0.92f, 1.00f, 0.96f, 0.99f, 0.90f, 1.05f };
+            var voicesProp = audioSo.FindProperty("characterVoices");
+            voicesProp.arraySize = ids.Length;
+            for (int i = 0; i < ids.Length; i++)
+            {
+                var elem = voicesProp.GetArrayElementAtIndex(i);
+                elem.FindPropertyRelative("id").stringValue = ids[i];
+                elem.FindPropertyRelative("clip").objectReferenceValue = AssetDatabase.LoadAssetAtPath<AudioClip>($"Assets/Audio/Voices/voice_{ids[i]}.wav");
+                elem.FindPropertyRelative("basePitch").floatValue = pitches[i];
+            }
+            audioSo.ApplyModifiedPropertiesWithoutUndo();
+
+            // ==================== CONTROLLER ====================
             var ctrlGo = new GameObject("TauDay01Controller");
             var ctrl = ctrlGo.AddComponent<TauDay01Controller>();
             var so = new SerializedObject(ctrl);
+            so.FindProperty("audioManager").objectReferenceValue = audioMgr;
+            so.FindProperty("mainMenuPanel").objectReferenceValue = mainMenuPanel;
+            so.FindProperty("startGameButton").objectReferenceValue = startBtn;
+            so.FindProperty("menuAudioButton").objectReferenceValue = menuAudioBtn;
+            so.FindProperty("menuMapButton").objectReferenceValue = menuMapBtn;
+            so.FindProperty("quitGameButton").objectReferenceValue = quitBtn;
+            so.FindProperty("diffCalmButton").objectReferenceValue = diffCalmBtn;
+            so.FindProperty("diffNormalButton").objectReferenceValue = diffNormalBtn;
+            so.FindProperty("diffCrisisButton").objectReferenceValue = diffCrisisBtn;
+            so.FindProperty("difficultyDescriptionText").objectReferenceValue = diffDesc;
+
+            so.FindProperty("audioSettingsPanel").objectReferenceValue = audioPanel;
+            so.FindProperty("masterVolumeSlider").objectReferenceValue = masterSlider;
+            so.FindProperty("musicVolumeSlider").objectReferenceValue = musicSlider;
+            so.FindProperty("voiceVolumeSlider").objectReferenceValue = voiceSlider;
+            so.FindProperty("masterVolumeValueText").objectReferenceValue = masterVal;
+            so.FindProperty("musicVolumeValueText").objectReferenceValue = musicVal;
+            so.FindProperty("voiceVolumeValueText").objectReferenceValue = voiceVal;
+            so.FindProperty("closeAudioSettingsButton").objectReferenceValue = closeAudioBtn;
+
+            so.FindProperty("campusMapPanel").objectReferenceValue = mapPanel;
+            so.FindProperty("closeCampusMapButton").objectReferenceValue = closeMapBtn;
+            SetObjectArray(so.FindProperty("buildingButtons"), bBtns);
+            SetObjectArray(so.FindProperty("floorButtons"), fBtns);
+            SetObjectArray(so.FindProperty("roomButtons"), rBtns);
+            SetObjectArray(so.FindProperty("roomButtonTexts"), rTxts);
+            so.FindProperty("campusInfoText").objectReferenceValue = campusInfo;
+
+            so.FindProperty("gameplayRoot").objectReferenceValue = gameplayRoot;
             so.FindProperty("avatar").objectReferenceValue = talkingAvatar;
             so.FindProperty("hudDayText").objectReferenceValue = hudDay;
             so.FindProperty("hudBudgetText").objectReferenceValue = hudBudget;
             so.FindProperty("hudMetricsText").objectReferenceValue = hudMetrics;
             so.FindProperty("hudInspectionsText").objectReferenceValue = hudInspections;
+            so.FindProperty("hudMapButton").objectReferenceValue = hudMapBtn;
+            so.FindProperty("hudAudioButton").objectReferenceValue = hudAudioBtn;
+            so.FindProperty("hudMenuButton").objectReferenceValue = hudMenuBtn;
             so.FindProperty("speakerNameText").objectReferenceValue = speakerName;
             so.FindProperty("speakerRoleText").objectReferenceValue = speakerRole;
             so.FindProperty("dialogueBodyText").objectReferenceValue = dlgBody;
@@ -234,22 +419,14 @@ namespace TAU.Editor
             so.FindProperty("reportPanel").objectReferenceValue = reportPanel;
             so.FindProperty("reportBodyText").objectReferenceValue = reportBody;
             so.FindProperty("restartButton").objectReferenceValue = restartBtn;
+            so.FindProperty("reportToMenuButton").objectReferenceValue = reportMenuBtn;
             so.FindProperty("staffRosterButton").objectReferenceValue = staffBtn;
             so.FindProperty("staffRosterPanel").objectReferenceValue = staffPanel;
             so.FindProperty("closeStaffRosterButton").objectReferenceValue = closeStaffBtn;
-
-            var staffBtnsProp = so.FindProperty("staffMemberButtons");
-            var staffTxtsProp = so.FindProperty("staffMemberButtonTexts");
-            staffBtnsProp.arraySize = staffBtns.Length;
-            staffTxtsProp.arraySize = staffTxts.Length;
-            for (int i = 0; i < staffBtns.Length; i++)
-            {
-                staffBtnsProp.GetArrayElementAtIndex(i).objectReferenceValue = staffBtns[i];
-                staffTxtsProp.GetArrayElementAtIndex(i).objectReferenceValue = staffTxts[i];
-            }
+            SetObjectArray(so.FindProperty("staffMemberButtons"), staffBtns);
+            SetObjectArray(so.FindProperty("staffMemberButtonTexts"), staffTxts);
 
             var portraitsProp = so.FindProperty("portraits");
-            string[] ids = { "vera", "irina", "dasha", "mark", "oleg", "elena", "sergey", "natalia", "viktor", "anna" };
             string[] prefixes =
             {
                 "vera_lisina", "irina_korneeva", "dasha_polynskaya", "mark_sviridov",
@@ -270,9 +447,17 @@ namespace TAU.Editor
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
         }
 
-        private static void ConfigureSprites()
+        private static void ConfigureSpritesAndPipeline()
         {
             AssetDatabase.Refresh(ImportAssetOptions.ForceUpdate | ImportAssetOptions.ForceSynchronousImport);
+
+            var urpAsset = AssetDatabase.LoadAssetAtPath<RenderPipelineAsset>("Assets/Settings/UniversalRP.asset");
+            if (urpAsset != null)
+            {
+                GraphicsSettings.defaultRenderPipeline = urpAsset;
+                QualitySettings.renderPipeline = urpAsset;
+            }
+
             string[] guids = AssetDatabase.FindAssets("t:Texture2D", new[] { "Assets/Art" });
             int configured = 0;
             foreach (string guid in guids)
@@ -311,17 +496,63 @@ namespace TAU.Editor
                     }
                 }
                 if (dirty)
-                {
                     importer.SaveAndReimport();
-                }
                 else if (AssetDatabase.LoadAssetAtPath<Sprite>(path) == null)
-                {
                     AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate | ImportAssetOptions.ForceSynchronousImport);
-                }
                 configured++;
             }
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
-            Debug.Log($"[TAU] Configured sprites: {configured}");
+            Debug.Log($"[TAU] Configured sprites: {configured}, URP active: {GraphicsSettings.defaultRenderPipeline != null}");
+        }
+
+        private static (Slider, Text) CreateSliderRow(string name, Transform parent, Font font, string title, float anchorY)
+        {
+            var row = new GameObject(name);
+            row.transform.SetParent(parent, false);
+            var rowRt = row.AddComponent<RectTransform>();
+            SetRect(rowRt, new Vector2(0.08f, anchorY - 0.08f), new Vector2(0.92f, anchorY + 0.08f), Vector2.zero, Vector2.zero);
+
+            var label = CreateText("Title", row.transform, font, 22, TextAnchor.MiddleLeft, Hex("#EDE2C9"), title);
+            SetRect(label.rectTransform, new Vector2(0f, 0f), new Vector2(0.38f, 1f), Vector2.zero, Vector2.zero);
+
+            var sliderGo = new GameObject("Slider");
+            sliderGo.transform.SetParent(row.transform, false);
+            var sRt = sliderGo.AddComponent<RectTransform>();
+            SetRect(sRt, new Vector2(0.40f, 0.25f), new Vector2(0.84f, 0.75f), Vector2.zero, Vector2.zero);
+
+            var bg = CreateImage("Background", sliderGo.transform, null, Hex("#193A31"), Image.Type.Simple);
+            StretchFull(bg.GetComponent<RectTransform>());
+
+            var fillArea = new GameObject("FillArea");
+            fillArea.transform.SetParent(sliderGo.transform, false);
+            StretchFull(fillArea.AddComponent<RectTransform>(), 4f);
+            var fill = CreateImage("Fill", fillArea.transform, null, Hex("#C6A36C"), Image.Type.Simple);
+            StretchFull(fill.GetComponent<RectTransform>());
+
+            var handleArea = new GameObject("HandleArea");
+            handleArea.transform.SetParent(sliderGo.transform, false);
+            StretchFull(handleArea.AddComponent<RectTransform>());
+            var handle = CreateImage("Handle", handleArea.transform, null, Hex("#EDE2C9"), Image.Type.Simple);
+            handle.GetComponent<RectTransform>().sizeDelta = new Vector2(22f, 34f);
+
+            var slider = sliderGo.AddComponent<Slider>();
+            slider.fillRect = fill.GetComponent<RectTransform>();
+            slider.handleRect = handle.GetComponent<RectTransform>();
+            slider.targetGraphic = handle.GetComponent<Image>();
+            slider.minValue = 0f;
+            slider.maxValue = 1f;
+
+            var valTxt = CreateText("Value", row.transform, font, 22, TextAnchor.MiddleRight, Hex("#85BA9B"), "90%");
+            SetRect(valTxt.rectTransform, new Vector2(0.86f, 0f), new Vector2(1f, 1f), Vector2.zero, Vector2.zero);
+
+            return (slider, valTxt);
+        }
+
+        private static void SetObjectArray<T>(SerializedProperty prop, T[] items) where T : Object
+        {
+            prop.arraySize = items.Length;
+            for (int i = 0; i < items.Length; i++)
+                prop.GetArrayElementAtIndex(i).objectReferenceValue = items[i];
         }
 
         private static Sprite LoadSprite(string path)
@@ -329,9 +560,7 @@ namespace TAU.Editor
             var sp = AssetDatabase.LoadAssetAtPath<Sprite>(path);
             if (sp != null) return sp;
             foreach (var obj in AssetDatabase.LoadAllAssetsAtPath(path))
-            {
                 if (obj is Sprite sub) return sub;
-            }
             Debug.LogError($"[TAU] Failed to load Sprite at {path}");
             return null;
         }
@@ -378,7 +607,7 @@ namespace TAU.Editor
             btn.colors = colors;
 
             var txt = CreateText("Label", go.transform, font, fontSize, TextAnchor.MiddleCenter, fg, label);
-            StretchFull(txt.rectTransform, 12f);
+            StretchFull(txt.rectTransform, 10f);
             return (btn, txt);
         }
 
