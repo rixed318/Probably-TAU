@@ -15,6 +15,8 @@
 2. **Исправленные ошибки:**
    - `ArgumentException: PCG increment must be odd` в `TauDay01Controller.ResetDay01()`: заменён вызов `new RandomStreamSnapshotDto("events", ..., 0UL)` на канонический `Pcg32.FromSeed(20261129UL, 1UL)` с нечётным инкрементом.
    - Устранён каскадный `NullReferenceException` в `RefreshAllUI()` после падения `Start()`.
+   - `InvalidOperationException: Day01 flow requires DayIndex 0` в `TauDay01Controller.OnEndDay()`: добавлена проверка `liveState.Header.DayIndex == 0` в `OnEndDay()`, `RefreshAllUI()` и `UpdateChoiceButton()`, чтобы кнопка завершения дня блокировалась сразу после закрытия Дня 01.
+   - Белый фон и отсутствующие спрайты в `Main.unity` (`m_Sprite: {fileID: 0}`): в `TauSceneBuilder.ConfigureSprites()` добавлен принудительный `AssetDatabase.Refresh(ImportAssetOptions.ForceUpdate | ImportAssetOptions.ForceSynchronousImport)`, `SpriteImportMode.Single` и fallback через `LoadAllAssetsAtPath`; после пересборки все 43 спрайта (`office_bg`, 12 UI-спрайтов, 30 кадров персонажей) привязаны реальными GUID в `Main.unity`.
 
 3. **2D-интерьер, полный штат преподавателей/работников и анимация разговора:**
    - `unity/Assets/Art/office_bg.png` — стилизованный 2D pixel-art интерьер кабинета президента (окно, часы, эмблема, книжный шкаф, фикус, стол с лампой и папкой).

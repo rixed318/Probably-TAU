@@ -503,7 +503,7 @@ namespace TAU.Presentation
 
         private void OnEndDay()
         {
-            if (stagedChoices.Count != 3) return;
+            if (stagedChoices.Count != 3 || liveState.Header.DayIndex != 0 || liveState.Header.IsFinished) return;
 
             var ordered = new List<Day01DocumentChoice>(3);
             foreach (var doc in docs)
@@ -587,8 +587,9 @@ namespace TAU.Presentation
             UpdateQueueButton(doc02ButtonText, docs[1]);
             UpdateQueueButton(doc03ButtonText, docs[2]);
 
+            bool canActDay01 = liveState.Header.DayIndex == 0 && !liveState.Header.IsFinished;
             if (endDayButton != null)
-                endDayButton.interactable = stagedChoices.Count == 3 && !liveState.Header.IsFinished;
+                endDayButton.interactable = stagedChoices.Count == 3 && canActDay01;
 
             if (activeDocIndex >= 0 && activeDocIndex < docs.Length)
             {
@@ -604,7 +605,7 @@ namespace TAU.Presentation
 
                 bool isInspected = inspectedDocs.Contains(doc.docId);
                 if (inspectButton != null)
-                    inspectButton.interactable = !isInspected && inspectionsRemaining > 0 && !liveState.Header.IsFinished;
+                    inspectButton.interactable = !isInspected && inspectionsRemaining > 0 && canActDay01;
                 if (inspectionResultText != null)
                     inspectionResultText.text = isInspected
                         ? $"<b>Результат проверки:</b> {doc.inspectionFact}"
@@ -627,7 +628,7 @@ namespace TAU.Presentation
         {
             if (label != null) label.text = spec.label;
             if (btn != null)
-                btn.interactable = !liveState.Header.IsFinished && (!spec.requiresInspection || isInspected);
+                btn.interactable = liveState.Header.DayIndex == 0 && !liveState.Header.IsFinished && (!spec.requiresInspection || isInspected);
         }
 
         private static string FormatRub(long kopecks)

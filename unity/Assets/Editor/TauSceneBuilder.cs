@@ -272,7 +272,9 @@ namespace TAU.Editor
 
         private static void ConfigureSprites()
         {
+            AssetDatabase.Refresh(ImportAssetOptions.ForceUpdate | ImportAssetOptions.ForceSynchronousImport);
             string[] guids = AssetDatabase.FindAssets("t:Texture2D", new[] { "Assets/Art" });
+            int configured = 0;
             foreach (string guid in guids)
             {
                 string path = AssetDatabase.GUIDToAssetPath(guid);
@@ -282,6 +284,11 @@ namespace TAU.Editor
                 if (importer.textureType != TextureImporterType.Sprite)
                 {
                     importer.textureType = TextureImporterType.Sprite;
+                    dirty = true;
+                }
+                if (importer.spriteImportMode != SpriteImportMode.Single)
+                {
+                    importer.spriteImportMode = SpriteImportMode.Single;
                     dirty = true;
                 }
                 if (importer.filterMode != FilterMode.Point)
@@ -303,11 +310,31 @@ namespace TAU.Editor
                         dirty = true;
                     }
                 }
-                if (dirty) importer.SaveAndReimport();
+                if (dirty)
+                {
+                    importer.SaveAndReimport();
+                }
+                else if (AssetDatabase.LoadAssetAtPath<Sprite>(path) == null)
+                {
+                    AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate | ImportAssetOptions.ForceSynchronousImport);
+                }
+                configured++;
             }
+            AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+            Debug.Log($"[TAU] Configured sprites: {configured}");
         }
 
-        private static Sprite LoadSprite(string path) => AssetDatabase.LoadAssetAtPath<Sprite>(path);
+        private static Sprite LoadSprite(string path)
+        {
+            var sp = AssetDatabase.LoadAssetAtPath<Sprite>(path);
+            if (sp != null) return sp;
+            foreach (var obj in AssetDatabase.LoadAllAssetsAtPath(path))
+            {
+                if (obj is Sprite sub) return sub;
+            }
+            Debug.LogError($"[TAU] Failed to load Sprite at {path}");
+            return null;
+        }
 
         private static GameObject CreatePanel(string name, Transform parent, Sprite sprite, Color color)
         {
