@@ -1,12 +1,17 @@
+using System.Collections.Generic;
 using System.IO;
 using TAU.Presentation;
 using UnityEditor;
 using UnityEditor.SceneManagement;
+using UnityEditor.U2D;
+using UnityEditor.U2D.Sprites;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem.UI;
 using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
+using UnityEngine.U2D;
 using UnityEngine.UI;
 
 namespace TAU.Editor
@@ -14,12 +19,13 @@ namespace TAU.Editor
     public static class TauSceneBuilder
     {
         private const string ScenePath = "Assets/Scenes/Main.unity";
+        private const string AtlasPath = "Assets/Art/TAU_MasterAtlas.spriteatlas";
 
         [MenuItem("TAU/Rebuild Day 01 Scene")]
         public static void BuildDay01SceneMenu()
         {
             BuildDay01Scene();
-            Debug.Log("[TAU] Rebuilt Assets/Scenes/Main.unity with MainMenu, Audio, URP, and Campus Map.");
+            Debug.Log("[TAU] Rebuilt Assets/Scenes/Main.unity with PixelPerfect (320x180), Sprite Slicing, Point Filtering, SpriteAtlas, URP, Audio, and TAU Map.");
         }
 
         public static void BuildDay01SceneBatch()
@@ -31,27 +37,48 @@ namespace TAU.Editor
         public static void BuildDay01Scene()
         {
             ConfigureSpritesAndPipeline();
+            SliceSpriteSheets();
+            BuildOrUpdateSpriteAtlas();
 
             if (!Directory.Exists("Assets/Scenes"))
                 Directory.CreateDirectory("Assets/Scenes");
 
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
-            // Camera
+            // Pixel Perfect Camera (320x180 logical world)
             var camGo = new GameObject("Main Camera");
             camGo.tag = "MainCamera";
+            camGo.transform.position = new Vector3(0f, 0f, -10f);
             var cam = camGo.AddComponent<Camera>();
             cam.orthographic = true;
+            cam.orthographicSize = 90f;
             cam.backgroundColor = Hex("#0B1917");
             cam.clearFlags = CameraClearFlags.SolidColor;
+            var ppc = camGo.AddComponent<PixelPerfectCamera>();
+            ppc.assetsPPU = 1;
+            ppc.refResolutionX = 320;
+            ppc.refResolutionY = 180;
+            ppc.cropFrame = PixelPerfectCamera.CropFrame.Letterbox;
             camGo.AddComponent<AudioListener>();
+
+            // 320x180 Pixel-Art Office World Stage
+            var worldRoot = new GameObject("OfficeWorldRoot");
+            CreateWorldSprite("OfficeWall", worldRoot.transform, LoadSprite("Assets/Art/World/office_world_320x180.png"), Vector3.zero, 0);
+
+            var props = LoadSubSprites("Assets/Art/Props/office_props_sheet.png");
+            CreateWorldSprite("PropBookshelf", worldRoot.transform, GetSub(props, "prop_bookshelf"), new Vector3(110f, 10f, 0f), 10);
+            CreateWorldSprite("PropPlant", worldRoot.transform, GetSub(props, "prop_plant"), new Vector3(54f, -2f, 0f), 12);
+            CreateWorldSprite("PropClock", worldRoot.transform, GetSub(props, "prop_clock"), new Vector3(-46f, 56f, 0f), 12);
+            CreateWorldSprite("PropDesk", worldRoot.transform, GetSub(props, "prop_desk"), new Vector3(0f, -67f, 0f), 20);
+            CreateWorldSprite("PropLamp", worldRoot.transform, GetSub(props, "prop_lamp"), new Vector3(-124f, -34f, 0f), 25);
+            CreateWorldSprite("PropFolder", worldRoot.transform, GetSub(props, "prop_folder"), new Vector3(0f, -58f, 0f), 26);
 
             // EventSystem (New Input System)
             var esGo = new GameObject("EventSystem");
             esGo.AddComponent<EventSystem>();
             esGo.AddComponent<InputSystemUIInputModule>();
 
-            // Canvas
+            // Canvas (scales cleanly for both PC 16:9 and Android screens)
             var canvasGo = new GameObject("Canvas");
             var canvas = canvasGo.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
@@ -76,12 +103,11 @@ namespace TAU.Editor
             Sprite rejectSprite = LoadSprite("Assets/Art/UI/btn_choice_reject.png");
             Sprite restartSprite = LoadSprite("Assets/Art/UI/btn_restart.png");
 
-            // Background
-            var bgGo = CreateImage("OfficeBackground", canvasGo.transform, LoadSprite("Assets/Art/office_bg.png"), Color.white, Image.Type.Simple);
-            StretchFull(bgGo.GetComponent<RectTransform>());
-
-            var shadeGo = CreateImage("BackdropTint", canvasGo.transform, null, new Color(0.04f, 0.10f, 0.09f, 0.25f), Image.Type.Simple);
-            StretchFull(shadeGo.GetComponent<RectTransform>());
+            var icons = LoadSubSprites("Assets/Art/UI/hud_icons_sheet.png");
+            var docTemplates = LoadSubSprites("Assets/Art/Documents/doc_templates_sheet.png");
+            Sprite doc01Sprite = GetSub(docTemplates, "doc01_procurement_blank");
+            Sprite doc02Sprite = GetSub(docTemplates, "doc02_student_proposal_blank");
+            Sprite doc03Sprite = GetSub(docTemplates, "doc03_partner_letter_blank");
 
             // ==================== GAMEPLAY ROOT ====================
             var gameplayRoot = new GameObject("GameplayRoot");
@@ -92,11 +118,15 @@ namespace TAU.Editor
             var hudPanel = CreatePanel("TopHUD", gameplayRoot.transform, panelDark, Color.white);
             SetRect(hudPanel.GetComponent<RectTransform>(), new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(24f, -84f), new Vector2(-24f, -16f));
 
-            var hudDay = CreateText("DayText", hudPanel.transform, uiFont, 22, TextAnchor.MiddleLeft, Hex("#C6A36C"), "ДЕНЬ 01");
-            SetRect(hudDay.rectTransform, new Vector2(0f, 0f), new Vector2(0.16f, 1f), new Vector2(20f, 0f), Vector2.zero);
+            var calIcon = CreateImage("CalendarIcon", hudPanel.transform, GetSub(icons, "icon_calendar"), Color.white, Image.Type.Simple);
+            SetRect(calIcon.GetComponent<RectTransform>(), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(18f, -14f), new Vector2(46f, 14f));
+            var hudDay = CreateText("DayText", hudPanel.transform, uiFont, 21, TextAnchor.MiddleLeft, Hex("#C6A36C"), "ДЕНЬ 01");
+            SetRect(hudDay.rectTransform, new Vector2(0f, 0f), new Vector2(0.16f, 1f), new Vector2(54f, 0f), Vector2.zero);
 
-            var hudBudget = CreateText("BudgetText", hudPanel.transform, uiFont, 22, TextAnchor.MiddleLeft, Hex("#EDE2C9"), "Бюджет: 2 000 000 ₽");
-            SetRect(hudBudget.rectTransform, new Vector2(0.16f, 0f), new Vector2(0.35f, 1f), Vector2.zero, Vector2.zero);
+            var budgetIcon = CreateImage("BudgetIcon", hudPanel.transform, GetSub(icons, "icon_budget"), Color.white, Image.Type.Simple);
+            SetRect(budgetIcon.GetComponent<RectTransform>(), new Vector2(0.16f, 0.5f), new Vector2(0.16f, 0.5f), new Vector2(0f, -14f), new Vector2(28f, 14f));
+            var hudBudget = CreateText("BudgetText", hudPanel.transform, uiFont, 21, TextAnchor.MiddleLeft, Hex("#EDE2C9"), "Бюджет: 2 000 000 ₽");
+            SetRect(hudBudget.rectTransform, new Vector2(0.16f, 0f), new Vector2(0.35f, 1f), new Vector2(34f, 0f), Vector2.zero);
 
             var hudMetrics = CreateText("MetricsText", hudPanel.transform, uiFont, 18, TextAnchor.MiddleCenter, Hex("#85BA9B"), "Качество:52  Студенты:48  Сотрудники:50  Партнёры:45  Репутация:47");
             SetRect(hudMetrics.rectTransform, new Vector2(0.35f, 0f), new Vector2(0.73f, 1f), Vector2.zero, Vector2.zero);
@@ -156,30 +186,30 @@ namespace TAU.Editor
             var (dlgNextBtn, dlgNextTxt) = CreateSpriteButton("DialogueNextButton", dlgPanel.transform, uiFont, dlgNextSprite, "Далее ▸", Hex("#EDE2C9"), 20);
             SetRect(dlgNextBtn.GetComponent<RectTransform>(), new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-300f, 16f), new Vector2(-20f, 64f));
 
-            // Right Document Panel
-            var docPanel = CreatePanel("RightDocumentPanel", gameplayRoot.transform, panelPaper, Color.white);
+            // Right Document Panel (backed by sliced 192x240 document template!)
+            var docPanel = CreatePanel("RightDocumentPanel", gameplayRoot.transform, doc01Sprite != null ? doc01Sprite : panelPaper, Color.white);
             SetRect(docPanel.GetComponent<RectTransform>(), new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(-596f, 24f), new Vector2(-24f, -104f));
 
-            var docTitle = CreateText("DocTitle", docPanel.transform, uiFont, 24, TextAnchor.UpperLeft, Hex("#263E36"), "Документ");
-            SetRect(docTitle.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(24f, -84f), new Vector2(-24f, -20f));
+            var docTitle = CreateText("DocTitle", docPanel.transform, uiFont, 23, TextAnchor.UpperLeft, Hex("#263E36"), "Документ");
+            SetRect(docTitle.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(28f, -126f), new Vector2(-28f, -66f));
 
-            var docDetails = CreateText("DocDetails", docPanel.transform, uiFont, 20, TextAnchor.UpperLeft, Hex("#263E36"), "");
-            SetRect(docDetails.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(24f, -260f), new Vector2(-24f, -92f));
+            var docDetails = CreateText("DocDetails", docPanel.transform, uiFont, 19, TextAnchor.UpperLeft, Hex("#263E36"), "");
+            SetRect(docDetails.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(28f, -290f), new Vector2(-28f, -130f));
 
             var (inspectBtn, _) = CreateSpriteButton("InspectButton", docPanel.transform, uiFont, inspectSprite, "Проверить сведения (бесплатно)", Hex("#0B1917"), 20);
-            SetRect(inspectBtn.GetComponent<RectTransform>(), new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(24f, -330f), new Vector2(-24f, -274f));
+            SetRect(inspectBtn.GetComponent<RectTransform>(), new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(28f, -356f), new Vector2(-28f, -300f));
 
-            var inspectRes = CreateText("InspectionResult", docPanel.transform, uiFont, 19, TextAnchor.UpperLeft, Hex("#193A31"), "");
-            SetRect(inspectRes.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(24f, -450f), new Vector2(-24f, -342f));
+            var inspectRes = CreateText("InspectionResult", docPanel.transform, uiFont, 18, TextAnchor.UpperLeft, Hex("#193A31"), "");
+            SetRect(inspectRes.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(28f, -470f), new Vector2(-28f, -366f));
 
-            var (ch1Btn, ch1Txt) = CreateSpriteButton("Choice1Button", docPanel.transform, uiFont, approveSprite, "Выбор 1", Hex("#F7EFDF"), 19);
-            SetRect(ch1Btn.GetComponent<RectTransform>(), new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(24f, 224f), new Vector2(-24f, 294f));
+            var (ch1Btn, ch1Txt) = CreateSpriteButton("Choice1Button", docPanel.transform, uiFont, approveSprite, "Выбор 1", Hex("#F7EFDF"), 18);
+            SetRect(ch1Btn.GetComponent<RectTransform>(), new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(28f, 224f), new Vector2(-28f, 294f));
 
-            var (ch2Btn, ch2Txt) = CreateSpriteButton("Choice2Button", docPanel.transform, uiFont, altSprite, "Выбор 2", Hex("#F7EFDF"), 19);
-            SetRect(ch2Btn.GetComponent<RectTransform>(), new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(24f, 134f), new Vector2(-24f, 204f));
+            var (ch2Btn, ch2Txt) = CreateSpriteButton("Choice2Button", docPanel.transform, uiFont, altSprite, "Выбор 2", Hex("#F7EFDF"), 18);
+            SetRect(ch2Btn.GetComponent<RectTransform>(), new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(28f, 134f), new Vector2(-28f, 204f));
 
-            var (ch3Btn, ch3Txt) = CreateSpriteButton("Choice3Button", docPanel.transform, uiFont, rejectSprite, "Выбор 3", Hex("#F7EFDF"), 19);
-            SetRect(ch3Btn.GetComponent<RectTransform>(), new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(24f, 44f), new Vector2(-24f, 114f));
+            var (ch3Btn, ch3Txt) = CreateSpriteButton("Choice3Button", docPanel.transform, uiFont, rejectSprite, "Выбор 3", Hex("#F7EFDF"), 18);
+            SetRect(ch3Btn.GetComponent<RectTransform>(), new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(28f, 44f), new Vector2(-28f, 114f));
 
             // Staff Roster Overlay
             var staffPanel = CreatePanel("StaffRosterPanel", gameplayRoot.transform, panelDark, Color.white);
@@ -225,7 +255,7 @@ namespace TAU.Editor
             reportPanel.SetActive(false);
 
             // ==================== MAIN MENU PANEL ====================
-            var mainMenuPanel = CreatePanel("MainMenuPanel", canvasGo.transform, panelDark, new Color(1f, 1f, 1f, 0.96f));
+            var mainMenuPanel = CreatePanel("MainMenuPanel", canvasGo.transform, panelDark, new Color(1f, 1f, 1f, 0.95f));
             SetRect(mainMenuPanel.GetComponent<RectTransform>(), new Vector2(0.20f, 0.10f), new Vector2(0.80f, 0.90f), Vector2.zero, Vector2.zero);
 
             var mmTitle = CreateText("MenuTitle", mainMenuPanel.transform, uiFont, 42, TextAnchor.MiddleCenter, Hex("#C6A36C"), "ТАУ: ПРЕЗИДЕНТ АКАДЕМИИ");
@@ -406,6 +436,8 @@ namespace TAU.Editor
             so.FindProperty("doc03ButtonText").objectReferenceValue = doc3Txt;
             so.FindProperty("endDayButton").objectReferenceValue = endDayBtn;
             so.FindProperty("documentPanel").objectReferenceValue = docPanel;
+            so.FindProperty("documentPaperImage").objectReferenceValue = docPanel.GetComponent<Image>();
+            SetObjectArray(so.FindProperty("documentTemplateSprites"), new[] { doc01Sprite, doc02Sprite, doc03Sprite });
             so.FindProperty("docTitleText").objectReferenceValue = docTitle;
             so.FindProperty("docDetailsText").objectReferenceValue = docDetails;
             so.FindProperty("inspectButton").objectReferenceValue = inspectBtn;
@@ -463,6 +495,7 @@ namespace TAU.Editor
             foreach (string guid in guids)
             {
                 string path = AssetDatabase.GUIDToAssetPath(guid);
+                bool isSheet = path.EndsWith("_sheet.png");
                 var importer = AssetImporter.GetAtPath(path) as TextureImporter;
                 if (importer == null) continue;
                 bool dirty = false;
@@ -471,9 +504,10 @@ namespace TAU.Editor
                     importer.textureType = TextureImporterType.Sprite;
                     dirty = true;
                 }
-                if (importer.spriteImportMode != SpriteImportMode.Single)
+                var targetMode = isSheet ? SpriteImportMode.Multiple : SpriteImportMode.Single;
+                if (importer.spriteImportMode != targetMode)
                 {
-                    importer.spriteImportMode = SpriteImportMode.Single;
+                    importer.spriteImportMode = targetMode;
                     dirty = true;
                 }
                 if (importer.filterMode != FilterMode.Point)
@@ -481,12 +515,22 @@ namespace TAU.Editor
                     importer.filterMode = FilterMode.Point;
                     dirty = true;
                 }
+                if (importer.mipmapEnabled)
+                {
+                    importer.mipmapEnabled = false;
+                    dirty = true;
+                }
                 if (importer.textureCompression != TextureImporterCompression.Uncompressed)
                 {
                     importer.textureCompression = TextureImporterCompression.Uncompressed;
                     dirty = true;
                 }
-                if (path.Contains("/Art/UI/"))
+                if (Mathf.Abs(importer.spritePixelsPerUnit - 1f) > 0.01f)
+                {
+                    importer.spritePixelsPerUnit = 1f;
+                    dirty = true;
+                }
+                if (path.Contains("/Art/UI/") && !isSheet)
                 {
                     var expectedBorder = new Vector4(16f, 16f, 16f, 16f);
                     if (importer.spriteBorder != expectedBorder)
@@ -497,12 +541,125 @@ namespace TAU.Editor
                 }
                 if (dirty)
                     importer.SaveAndReimport();
-                else if (AssetDatabase.LoadAssetAtPath<Sprite>(path) == null)
+                else if (AssetDatabase.LoadAssetAtPath<Sprite>(path) == null && !isSheet)
                     AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate | ImportAssetOptions.ForceSynchronousImport);
                 configured++;
             }
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
             Debug.Log($"[TAU] Configured sprites: {configured}, URP active: {GraphicsSettings.defaultRenderPipeline != null}");
+        }
+
+        private static void SliceSpriteSheets()
+        {
+            SliceSheet("Assets/Art/Props/office_props_sheet.png", new[]
+            {
+                MakeRect("prop_desk", 0, 82, 192, 46),
+                MakeRect("prop_lamp", 192, 80, 32, 48),
+                MakeRect("prop_folder", 224, 96, 48, 32),
+                MakeRect("prop_clock", 272, 104, 24, 24),
+                MakeRect("prop_plant", 0, 4, 40, 68),
+                MakeRect("prop_bookshelf", 48, 0, 80, 80),
+            });
+
+            SliceSheet("Assets/Art/Documents/doc_templates_sheet.png", new[]
+            {
+                MakeRect("doc01_procurement_blank", 0, 0, 192, 240),
+                MakeRect("doc02_student_proposal_blank", 192, 0, 192, 240),
+                MakeRect("doc03_partner_letter_blank", 384, 0, 192, 240),
+            });
+
+            string[] iconNames =
+            {
+                "icon_budget", "icon_calendar", "icon_quality", "icon_students",
+                "icon_staff", "icon_employers", "icon_reputation", "icon_inspect",
+                "icon_map", "icon_audio", "icon_menu", "icon_check"
+            };
+            var iconRects = new SpriteRect[iconNames.Length];
+            for (int i = 0; i < iconNames.Length; i++)
+                iconRects[i] = MakeRect(iconNames[i], i * 16, 0, 16, 16);
+            SliceSheet("Assets/Art/UI/hud_icons_sheet.png", iconRects);
+        }
+
+        private static SpriteRect MakeRect(string name, float x, float y, float w, float h)
+        {
+            return new SpriteRect
+            {
+                name = name,
+                spriteID = GUID.Generate(),
+                rect = new Rect(x, y, w, h),
+                alignment = SpriteAlignment.Center,
+                pivot = new Vector2(0.5f, 0.5f)
+            };
+        }
+
+        private static void SliceSheet(string path, SpriteRect[] rects)
+        {
+            var importer = AssetImporter.GetAtPath(path) as TextureImporter;
+            if (importer == null) return;
+            var factory = new SpriteDataProviderFactories();
+            factory.Init();
+            var provider = factory.GetSpriteEditorDataProviderFromObject(importer);
+            if (provider == null) return;
+            provider.InitSpriteEditorDataProvider();
+            provider.SetSpriteRects(rects);
+            provider.Apply();
+            importer.SaveAndReimport();
+        }
+
+        private static void BuildOrUpdateSpriteAtlas()
+        {
+            var atlas = AssetDatabase.LoadAssetAtPath<SpriteAtlas>(AtlasPath);
+            if (atlas == null)
+            {
+                atlas = new SpriteAtlas();
+                AssetDatabase.CreateAsset(atlas, AtlasPath);
+            }
+            atlas.SetPackingSettings(new SpriteAtlasPackingSettings
+            {
+                blockOffset = 1,
+                enableRotation = false,
+                enableTightPacking = false,
+                padding = 2
+            });
+            atlas.SetTextureSettings(new SpriteAtlasTextureSettings
+            {
+                readable = false,
+                generateMipMaps = false,
+                sRGB = true,
+                filterMode = FilterMode.Point
+            });
+            var artFolder = AssetDatabase.LoadAssetAtPath<Object>("Assets/Art");
+            if (artFolder != null)
+            {
+                atlas.Remove(atlas.GetPackables());
+                atlas.Add(new[] { artFolder });
+            }
+            EditorUtility.SetDirty(atlas);
+            AssetDatabase.SaveAssets();
+            SpriteAtlasUtility.PackAllAtlases(EditorUserBuildSettings.activeBuildTarget);
+        }
+
+        private static void CreateWorldSprite(string name, Transform parent, Sprite sprite, Vector3 pos, int order)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = pos;
+            var sr = go.AddComponent<SpriteRenderer>();
+            sr.sprite = sprite;
+            sr.sortingOrder = order;
+        }
+
+        private static Dictionary<string, Sprite> LoadSubSprites(string path)
+        {
+            var dict = new Dictionary<string, Sprite>();
+            foreach (var obj in AssetDatabase.LoadAllAssetsAtPath(path))
+                if (obj is Sprite sp) dict[sp.name] = sp;
+            return dict;
+        }
+
+        private static Sprite GetSub(Dictionary<string, Sprite> dict, string key)
+        {
+            return dict.TryGetValue(key, out var sp) ? sp : null;
         }
 
         private static (Slider, Text) CreateSliderRow(string name, Transform parent, Font font, string title, float anchorY)

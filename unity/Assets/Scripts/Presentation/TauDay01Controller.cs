@@ -94,6 +94,8 @@ namespace TAU.Presentation
 
         [Header("Document Panel")]
         [SerializeField] private GameObject documentPanel;
+        [SerializeField] private Image documentPaperImage;
+        [SerializeField] private Sprite[] documentTemplateSprites;
         [SerializeField] private Text docTitleText;
         [SerializeField] private Text docDetailsText;
         [SerializeField] private Button inspectButton;
@@ -866,6 +868,12 @@ namespace TAU.Presentation
             if (activeDocIndex >= 0 && activeDocIndex < docs.Length)
             {
                 var doc = docs[activeDocIndex];
+                if (documentPaperImage != null && documentTemplateSprites != null && activeDocIndex < documentTemplateSprites.Length && documentTemplateSprites[activeDocIndex] != null)
+                {
+                    documentPaperImage.sprite = documentTemplateSprites[activeDocIndex];
+                    documentPaperImage.type = Image.Type.Simple;
+                    documentPaperImage.preserveAspect = false;
+                }
                 if (docTitleText != null) docTitleText.text = doc.title;
                 if (docDetailsText != null)
                 {

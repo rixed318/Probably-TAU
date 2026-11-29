@@ -44,6 +44,13 @@
    - Показатели `Q/S/M/E/R` переведены на понятный русский язык (`Качество`, `Студенты`, `Сотрудники`, `Партнёры`, `Репутация` + подробная расшифровка в отчёте).
    - Добавлена интерактивная **«Карта кампуса ТАУ»** (`CampusMapPanel` + `tau_campus_map.png`): корпуса **A, B, C, E**, этажи **1–3**, по **6 кабинетов** на каждом этаже (`A-101..A-106`, ..., `E-301..E-306`, с подсветкой спорной `B-204 / Л-204`).
 
+6. **Нарезка спрайт-листов (Sprite Editor), Pixel Perfect (320×180), Point Filtering и Sprite Atlas:**
+   - `Assets/Art/World/office_world_320x180.png` — нативный 320×180 фон мира кабинета (`OfficeWorldRoot`).
+   - `Assets/Art/Props/office_props_sheet.png` — нарезается через `SpriteDataProviderFactories` на 6 отдельных пропсов (`prop_desk`, `prop_lamp`, `prop_folder`, `prop_clock`, `prop_plant`, `prop_bookshelf`), размещённых в 2D-мире 320×180.
+   - `Assets/Art/Documents/doc_templates_sheet.png` — нарезается на 3 уникальных бланка (`doc01_procurement_blank`, `doc02_student_proposal_blank`, `doc03_partner_letter_blank`, 192×240), динамически подставляемых на `RightDocumentPanel`.
+   - `Assets/Art/UI/hud_icons_sheet.png` — нарезается на 12 иконок 16×16 (`icon_budget`, `icon_calendar`, ...).
+   - `Main Camera` оснащена `PixelPerfectCamera` (`320×180`, `assetsPPU = 1`, `CropFrame.Letterbox`), все текстуры используют `FilterMode.Point` и `Uncompressed`, включён `m_SpritePackerMode: 5` и собирается `Assets/Art/TAU_MasterAtlas.spriteatlas`.
+
 ## 2. Проверка
 
 - `dotnet` (Unity SDK): `TAU.Core.GoldenRunner` (5/5 PASS), `NpcConditionGolden` (3/3 PASS).
