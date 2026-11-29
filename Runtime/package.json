@@ -1,0 +1,6 @@
+{
+  "name": "com.tau.simulation",
+  "version": "0.1.0",
+  "displayName": "Probably-TAU Simulation",
+  "description": "Deterministic simulation core and NPC logic for Probably-TAU (no UnityEngine dependency)."
+}

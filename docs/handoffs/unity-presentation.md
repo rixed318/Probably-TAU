@@ -1,0 +1,47 @@
+# Unity Presentation & Day 01 Playable Scene Handoff
+
+**Дата:** 29.11.2026  
+**Ветка:** `integration/all-branches`  
+**Unity:** `6000.5.8f1` (2D / URP-ready / New Input System)
+
+## 1. Что сделано
+
+1. **Интеграция веток и локальный Unity-проект (`unity/`):**
+   - Объединены ветки `docs/gate-c0-approval`, `docs/adr-c0-002-due-events`, `feature/core-2`, `feature/npc-4`, `feature/content-7`, `feature/ui-5`, `feature/save-6`.
+   - Создан реальный проект Unity `6000.5.8f1` в `unity/` и зарегистрирован в Unity Hub (`~/.config/unityhub/projects-v1.json`).
+   - Ядро симуляции (`Runtime/Core`, `Runtime/Npc`) подключено как локальный UPM-пакет `com.tau.simulation` (`Runtime/package.json`) с `TAU.Core.asmdef` и `TAU.Npc.asmdef` (`noEngineReferences: true`).
+   - Отключены устаревшие настройки: `activeInputHandler: 1` (New Input System) и `m_DynamicBatching: 0`.
+
+2. **Исправленные ошибки:**
+   - `ArgumentException: PCG increment must be odd` в `TauDay01Controller.ResetDay01()`: заменён вызов `new RandomStreamSnapshotDto("events", ..., 0UL)` на канонический `Pcg32.FromSeed(20261129UL, 1UL)` с нечётным инкрементом.
+   - Устранён каскадный `NullReferenceException` в `RefreshAllUI()` после падения `Start()`.
+
+3. **2D-интерьер, полный штат преподавателей/работников и анимация разговора:**
+   - `unity/Assets/Art/office_bg.png` — стилизованный 2D pixel-art интерьер кабинета президента (окно, часы, эмблема, книжный шкаф, фикус, стол с лампой и папкой).
+   - 10 персонажей (по 3 кадра `closed`, `open`, `blink` = 30 спрайтов):
+     - Вера Лисина (секретарь приёмной)
+     - Ирина Корнеева (координатор цифровых дисциплин, DOC-01)
+     - Даша Полынская (организатор студенческих проектов, DOC-02)
+     - Марк Свиридов (представитель «Пульс Инжиниринг», DOC-03)
+     - Олег Воронов (зав. кафедрой прикладной информатики)
+     - Елена Соколова (декан факультета управления)
+     - Сергей Мельников (проректор по учебной работе)
+     - Наталья Крылова (главный бухгалтер)
+     - Виктор Громов (комендант корпуса «Лира»)
+     - Анна Белова (куратор проектного центра)
+   - `TalkingAvatar2D.cs` — синхронизация рта (`closed`/`open`) с печатью текста, моргание и лёгкое дыхание.
+
+4. **Уникальные UI-ассеты и сборка сцены в Hierarchy/Inspector:**
+   - В `unity/Assets/Art/UI/` (сгенерированы через Codex) добавлены 12 уникальных 9-slice pixel-art спрайтов: `btn_queue_card`, `btn_inspect`, `btn_choice_approve`, `btn_choice_alt`, `btn_choice_reject`, `btn_end_day`, `btn_dialogue_next`, `btn_staff_roster`, `btn_restart`, `panel_dark_frame`, `panel_paper_frame`, `panel_dialogue_frame`.
+   - `Assets/Editor/TauSceneBuilder.cs` (`TAU → Rebuild Day 01 Scene`) автоматически настраивает `Sprite` / `Point` / `Uncompressed` / `spriteBorder (16,16,16,16)`, строит всю иерархию UI в `Assets/Scenes/Main.unity` (включая `StaffRosterPanel` на 10 сотрудников) и связывает все поля `TauDay01Controller` в Inspector.
+
+## 2. Проверка
+
+- `dotnet` (Unity SDK): `TAU.Core.GoldenRunner` (5/5 PASS), `NpcConditionGolden` (3/3 PASS).
+- `Unity -batchmode -executeMethod TAU.Editor.TauSceneBuilder.BuildDay01SceneBatch`: `EXIT=0`, без ошибок компиляции (`TAU.Core.dll`, `TAU.Npc.dll`, `TAU.Presentation.dll` собраны).
+
+## 3. Следующие шаги
+
+- Переход к Дню 02+ и подключению `Runtime/Npc/EventConditionEvaluator` + отложенных событий (`ADR_C0_002_DUE_EVENTS`).
+- Подключение озвучки/звуков печати и кликов.
+- Интеграция Save/Load (`docs/SAVE_SPEC.md`).

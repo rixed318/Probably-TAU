@@ -1,0 +1,6 @@
+﻿<Solution>
+  <Project Path="TAU.Core.csproj" />
+  <Project Path="TAU.Npc.csproj" />
+  <Project Path="Assembly-CSharp-Editor.csproj" />
+  <Project Path="TAU.Presentation.csproj" />
+</Solution>

@@ -1,0 +1,19 @@
+{
+  "name": "TAU.Presentation",
+  "rootNamespace": "TAU.Presentation",
+  "references": [
+    "TAU.Core",
+    "TAU.Npc",
+    "Unity.InputSystem",
+    "UnityEngine.UI"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}
